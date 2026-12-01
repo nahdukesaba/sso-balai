@@ -12,6 +12,7 @@ type PortalApplicationCard struct {
 	Code        string `json:"code"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	LogoURL     string `json:"logoUrl"`
 	StatusLabel string `json:"statusLabel"`
 	StatusClass string `json:"statusClass"`
 	RoleLabel   string `json:"roleLabel"`
