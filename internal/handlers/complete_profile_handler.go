@@ -111,7 +111,7 @@ func (h *BrowserSSOHandler) CompleteProfileSubmit(c *fiber.Ctx) error {
 
 	fullName := strings.TrimSpace(c.FormValue("full_name"))
 	phone := strings.TrimSpace(c.FormValue("phone"))
-	jabatan := strings.TrimSpace(c.FormValue("jabatan"))
+	jabatan := formatJabatan(c.FormValue("jabatan"))
 	golongan := strings.TrimSpace(c.FormValue("golongan"))
 	nip := strings.TrimSpace(c.FormValue("nip"))
 	nik := strings.TrimSpace(c.FormValue("nik"))
@@ -428,7 +428,7 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 .combo-item:hover,.combo-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .combo-empty{padding:.6rem .75rem;font-size:.82rem;color:var(--muted)}
 .ok{padding:.75rem .95rem;border-radius:.6rem;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:.88rem;font-weight:600;margin:1rem 0 0}
-</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Lengkapi Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="email">Email Akun Balai</label><input id="email" value="{{.Email}}" disabled></div><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan">Jabatan (opsional)</label><input id="jabatan" name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div><div><label for="golongan_search">Golongan *</label><div class="combo" id="golongan-combo"><input type="hidden" id="golongan" name="golongan" value="{{.Golongan}}"><input id="golongan_search" type="text" autocomplete="off" placeholder="Cari golongan (mis. III/c, Penata, PPPK)..." required><span class="combo-arrow">&#9662;</span><div class="combo-list" id="golongan-list" role="listbox"></div></div></div><div><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main><script nonce="{{.Nonce}}">
+</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Lengkapi Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="email">Email Akun Balai</label><input id="email" value="{{.Email}}" disabled></div><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan_search">Jabatan (opsional)</label><div class="combo" id="jabatan-combo"><input type="hidden" id="jabatan" name="jabatan" value="{{.Jabatan}}"><input id="jabatan_search" type="text" autocomplete="off" placeholder="Cari atau ketik jabatan (mis. Kepala Seksi, Penata Kelola)..."><span class="combo-arrow">&#9662;</span><div class="combo-list" id="jabatan-list" role="listbox"></div></div></div><div><label for="golongan_search">Golongan *</label><div class="combo" id="golongan-combo"><input type="hidden" id="golongan" name="golongan" value="{{.Golongan}}"><input id="golongan_search" type="text" autocomplete="off" placeholder="Cari golongan (mis. III/c, Penata, PPPK)..." required><span class="combo-arrow">&#9662;</span><div class="combo-list" id="golongan-list" role="listbox"></div></div></div><div><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main><script nonce="{{.Nonce}}">
 (function(){
   var nip = document.getElementById('nip');
   var nik = document.getElementById('nik');
@@ -574,5 +574,174 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
       }
     });
   }
+})();
+(function(){
+  var jabatanOptions = [
+    'Kepala Balai',
+    'Kepala Subbagian Umum dan Tata Usaha',
+    'Kepala Seksi Perencanaan',
+    'Kepala Seksi Pelaksanaan',
+    'Kepala Satuan Kerja',
+    'Pejabat Pembuat Komitmen (PPK)',
+    'Pejabat Penandatangan Surat Perintah Membayar (PPSPM)',
+    'Bendahara Pengeluaran',
+    'Bendahara Penerimaan',
+    'Penata Kelola Perumahan Ahli Pertama',
+    'Penata Kelola Perumahan Ahli Muda',
+    'Penata Kelola Perumahan Ahli Madya',
+    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Pertama',
+    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Muda',
+    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Madya',
+    'Teknik Tata Bangunan dan Perumahan Terampil',
+    'Teknik Tata Bangunan dan Perumahan Mahir',
+    'Teknik Tata Bangunan dan Perumahan Penyelia',
+    'Teknik Tata Bangunan dan Perumahan Ahli Pertama',
+    'Teknik Tata Bangunan dan Perumahan Ahli Muda',
+    'Teknik Tata Bangunan dan Perumahan Ahli Madya',
+    'Penata Ruang Ahli Pertama',
+    'Penata Ruang Ahli Muda',
+    'Penata Ruang Ahli Madya',
+    'Pengelola Pengadaan Barang/Jasa Ahli Pertama',
+    'Pengelola Pengadaan Barang/Jasa Ahli Muda',
+    'Pengelola Pengadaan Barang/Jasa Ahli Madya',
+    'Pembina Jasa Konstruksi Ahli Pertama',
+    'Pembina Jasa Konstruksi Ahli Muda',
+    'Pembina Jasa Konstruksi Ahli Madya',
+    'Surveyor Pemetaan Terampil',
+    'Surveyor Pemetaan Ahli Pertama',
+    'Pranata Komputer Terampil',
+    'Pranata Komputer Mahir',
+    'Pranata Komputer Penyelia',
+    'Pranata Komputer Ahli Pertama',
+    'Pranata Komputer Ahli Muda',
+    'Pranata Komputer Ahli Madya',
+    'Arsiparis Terampil',
+    'Arsiparis Mahir',
+    'Arsiparis Penyelia',
+    'Arsiparis Ahli Pertama',
+    'Arsiparis Ahli Muda',
+    'Arsiparis Ahli Madya',
+    'Analis Kebijakan Ahli Pertama',
+    'Analis Kebijakan Ahli Muda',
+    'Analis Kebijakan Ahli Madya',
+    'Analis Pengelolaan Keuangan APBN Ahli Pertama',
+    'Analis Pengelolaan Keuangan APBN Ahli Muda',
+    'Analis Pengelolaan Keuangan APBN Ahli Madya',
+    'Pranata Keuangan APBN Terampil',
+    'Pranata Keuangan APBN Mahir',
+    'Pranata Keuangan APBN Penyelia',
+    'Analis Sumber Daya Manusia Aparatur Ahli Pertama',
+    'Analis Sumber Daya Manusia Aparatur Ahli Muda',
+    'Pranata Sumber Daya Manusia Aparatur Terampil',
+    'Pranata Sumber Daya Manusia Aparatur Mahir',
+    'Perencana Ahli Pertama',
+    'Perencana Ahli Muda',
+    'Perencana Ahli Madya',
+    'Pranata Hubungan Masyarakat Terampil',
+    'Pranata Hubungan Masyarakat Ahli Pertama',
+    'Auditor Ahli Pertama',
+    'Auditor Ahli Muda',
+    'Analis Hukum Ahli Pertama',
+    'Analis Hukum Ahli Muda',
+    'Statistisi Ahli Pertama',
+    'Penata Layanan Operasional',
+    'Pengelola Layanan Operasional',
+    'Operator Layanan Operasional',
+    'Penelaah Teknis Kebijakan',
+    'Pengadministrasi Perkantoran',
+    'Pengolah Data dan Informasi',
+    'Tenaga Pendukung Teknis',
+    'Tenaga Administrasi',
+    'Pramubakti',
+    'Satpam',
+    'Pengemudi'
+  ];
+  var lowerWords = {dan:1, atau:1, di:1, ke:1, dari:1, pada:1, untuk:1, yang:1};
+  var upperWords = {apbn:1, apbd:1, sdm:1, ppk:1, ppspm:1, asn:1, pns:1, pppk:1, pkp:1, bp3kp:1, pupr:1, it:1, tu:1, bmn:1, spbe:1};
+  function formatTitle(raw) {
+    var words = (raw || '').trim().replace(/\s+/g, ' ').split(' ');
+    if (words.length === 1 && words[0] === '') return '';
+    return words.map(function(w, idx){
+      var clean = w.toLowerCase();
+      var stripped = clean.replace(/[()]/g, '');
+      if (upperWords[stripped]) {
+        return w.toUpperCase();
+      }
+      if (idx > 0 && lowerWords[clean]) {
+        return clean;
+      }
+      if (clean.indexOf('/') !== -1) {
+        return clean.split('/').map(function(part){
+          return part ? part.charAt(0).toUpperCase() + part.slice(1) : '';
+        }).join('/');
+      }
+      return clean.charAt(0).toUpperCase() + clean.slice(1);
+    }).join(' ');
+  }
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  var combo = document.getElementById('jabatan-combo');
+  var hidden = document.getElementById('jabatan');
+  var search = document.getElementById('jabatan_search');
+  var list = document.getElementById('jabatan-list');
+  if (!combo || !hidden || !search || !list) return;
+
+  function render(q) {
+    var raw = (q || '').trim();
+    var term = raw.toLowerCase();
+    var html = '';
+    var exact = false;
+    for (var i = 0; i < jabatanOptions.length; i++) {
+      var opt = jabatanOptions[i];
+      if (opt.toLowerCase() === term) exact = true;
+      if (term === '' || opt.toLowerCase().indexOf(term) !== -1) {
+        var cls = opt === hidden.value ? 'combo-item active' : 'combo-item';
+        html += '<button type="button" class="' + cls + '" data-val="' + escHtml(opt) + '">' + escHtml(opt) + '</button>';
+      }
+    }
+    if (raw !== '' && !exact) {
+      var formatted = formatTitle(raw);
+      html += '<button type="button" class="combo-item" data-val="' + escHtml(formatted) + '">+ Tambahkan &ldquo;' + escHtml(formatted) + '&rdquo;</button>';
+    }
+    list.innerHTML = html || '<div class="combo-empty">Ketik nama jabatan untuk menambahkan</div>';
+  }
+
+  if (hidden.value) {
+    search.value = hidden.value;
+  }
+  render('');
+
+  search.addEventListener('focus', function(){
+    render(search.value);
+    list.classList.add('open');
+  });
+  search.addEventListener('input', function(){
+    hidden.value = formatTitle(search.value);
+    render(search.value);
+    list.classList.add('open');
+  });
+  list.addEventListener('mousedown', function(e){
+    var btn = e.target.closest('.combo-item');
+    if (!btn) return;
+    e.preventDefault();
+    var val = btn.getAttribute('data-val') || '';
+    hidden.value = val;
+    search.value = val;
+    list.classList.remove('open');
+  });
+  document.addEventListener('click', function(e){
+    if (!combo.contains(e.target)) {
+      list.classList.remove('open');
+      if (search.value.trim()) {
+        var formatted = formatTitle(search.value);
+        hidden.value = formatted;
+        search.value = formatted;
+      } else {
+        hidden.value = '';
+      }
+    }
+  });
 })();
 </script></body></html>`))

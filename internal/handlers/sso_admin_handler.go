@@ -397,7 +397,7 @@ func (h *BrowserSSOHandler) AdminSSOCreateUser(c *fiber.Ctx) error {
 
 	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
 	fullName := strings.TrimSpace(c.FormValue("full_name"))
-	jabatan := strings.TrimSpace(c.FormValue("jabatan"))
+	jabatan := formatJabatan(c.FormValue("jabatan"))
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	password := c.FormValue("password")
 	if strings.TrimSpace(password) == "" {
@@ -439,7 +439,7 @@ func (h *BrowserSSOHandler) AdminSSOUpdateUser(c *fiber.Ctx) error {
 
 	userID := strings.TrimSpace(c.FormValue("app_user_id"))
 	fullName := strings.TrimSpace(c.FormValue("full_name"))
-	jabatan := strings.TrimSpace(c.FormValue("jabatan"))
+	jabatan := formatJabatan(c.FormValue("jabatan"))
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	newPassword := c.FormValue("new_password")
 	search := strings.TrimSpace(c.FormValue("q"))
@@ -478,7 +478,7 @@ func (h *BrowserSSOHandler) AdminSSOSavePegawai(c *fiber.Ctx) error {
 	}
 	userID := strings.TrimSpace(c.FormValue("app_user_id"))
 	fullName := strings.TrimSpace(c.FormValue("full_name"))
-	jabatan := strings.TrimSpace(c.FormValue("jabatan"))
+	jabatan := formatJabatan(c.FormValue("jabatan"))
 	golongan := normalizeGolongan(c.FormValue("golongan"))
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	nip := strings.TrimSpace(c.FormValue("nip"))
@@ -884,6 +884,50 @@ main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
 .stat-sub{margin-top:.25rem;font-size:.78rem;color:var(--muted)}
 @media(max-width:860px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:static;min-height:auto}.side-sep{margin:.85rem 0 .65rem;padding-top:0}}
 `
+
+func formatJabatan(raw string) string {
+	fields := strings.Fields(strings.TrimSpace(raw))
+	if len(fields) == 0 {
+		return ""
+	}
+	lowerWords := map[string]bool{
+		"dan": true, "atau": true, "di": true, "ke": true,
+		"dari": true, "pada": true, "untuk": true, "yang": true,
+	}
+	upperWords := map[string]bool{
+		"apbn": true, "apbd": true, "sdm": true, "ppk": true, "ppspm": true,
+		"asn": true, "pns": true, "pppk": true, "pkp": true, "bp3kp": true,
+		"pupr": true, "it": true, "tu": true, "bmn": true, "spbe": true,
+	}
+	for i, w := range fields {
+		clean := strings.ToLower(w)
+		stripped := strings.Trim(clean, "()")
+		if upperWords[stripped] {
+			fields[i] = strings.ToUpper(w)
+			continue
+		}
+		if i > 0 && lowerWords[clean] {
+			fields[i] = clean
+			continue
+		}
+		if strings.Contains(clean, "/") {
+			parts := strings.Split(clean, "/")
+			for j, p := range parts {
+				if p != "" {
+					r := []rune(p)
+					r[0] = []rune(strings.ToUpper(string(r[0])))[0]
+					parts[j] = string(r)
+				}
+			}
+			fields[i] = strings.Join(parts, "/")
+			continue
+		}
+		r := []rune(clean)
+		r[0] = []rune(strings.ToUpper(string(r[0])))[0]
+		fields[i] = string(r)
+	}
+	return strings.Join(fields, " ")
+}
 
 func normalizeGolongan(raw string) string {
 	s := strings.TrimSpace(raw)
