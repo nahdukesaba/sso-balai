@@ -882,6 +882,14 @@ main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
 .stat-card.ok .stat-value{color:#047857}
 .stat-card.warn .stat-value{color:#b45309}
 .stat-sub{margin-top:.25rem;font-size:.78rem;color:var(--muted)}
+.combo{position:relative;margin-top:.35rem}
+.combo input{margin-top:0;padding-right:2.2rem}
+.combo-arrow{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted);font-size:.75rem}
+.combo-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:13rem;overflow-y:auto;background:#fff;border:1px solid #cbd5e1;border-radius:.6rem;box-shadow:0 12px 24px rgba(15,23,42,.14);padding:.25rem}
+.combo-list.open{display:block}
+.combo-item{display:block;width:100%;text-align:left;padding:.45rem .65rem;border:0;border-radius:.4rem;background:transparent;font:inherit;font-size:.84rem;color:var(--ink);cursor:pointer}
+.combo-item:hover,.combo-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.combo-empty{padding:.55rem .7rem;font-size:.82rem;color:var(--muted)}
 @media(max-width:860px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:static;min-height:auto}.side-sep{margin:.85rem 0 .65rem;padding-top:0}}
 `
 
@@ -1208,7 +1216,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         <div><label>Gelar Belakang</label><input name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div>
         <div><label>NIP</label><input name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div>
         <div><label>NIK</label><input name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div>
-        <div><label>Jabatan</label><input name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div>
+        <div><label>Jabatan</label><div class="combo" data-jabatan-combo><input type="hidden" name="jabatan" value="{{.Jabatan}}"><input type="text" class="jabatan-search" value="{{.Jabatan}}" autocomplete="off" placeholder="Cari atau ketik jabatan..."><span class="combo-arrow">&#9662;</span><div class="combo-list" role="listbox"></div></div></div>
         {{$gol := normalizeGolongan .Golongan}}
         <div><label>Golongan</label><select name="golongan">
           <option value="">-- Pilih Golongan --</option>
@@ -1746,6 +1754,170 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         });
       }
     });
+  });
+  var jabatanOptions = [
+    'Kepala Balai',
+    'Kepala Subbagian Umum dan Tata Usaha',
+    'Kepala Seksi Perencanaan',
+    'Kepala Seksi Pelaksanaan',
+    'Kepala Satuan Kerja',
+    'Pejabat Pembuat Komitmen (PPK)',
+    'Pejabat Penandatangan Surat Perintah Membayar (PPSPM)',
+    'Bendahara Pengeluaran',
+    'Bendahara Penerimaan',
+    'Penata Kelola Perumahan Ahli Pertama',
+    'Penata Kelola Perumahan Ahli Muda',
+    'Penata Kelola Perumahan Ahli Madya',
+    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Pertama',
+    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Muda',
+    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Madya',
+    'Teknik Tata Bangunan dan Perumahan Terampil',
+    'Teknik Tata Bangunan dan Perumahan Mahir',
+    'Teknik Tata Bangunan dan Perumahan Penyelia',
+    'Teknik Tata Bangunan dan Perumahan Ahli Pertama',
+    'Teknik Tata Bangunan dan Perumahan Ahli Muda',
+    'Teknik Tata Bangunan dan Perumahan Ahli Madya',
+    'Penata Ruang Ahli Pertama',
+    'Penata Ruang Ahli Muda',
+    'Penata Ruang Ahli Madya',
+    'Pengelola Pengadaan Barang/Jasa Ahli Pertama',
+    'Pengelola Pengadaan Barang/Jasa Ahli Muda',
+    'Pengelola Pengadaan Barang/Jasa Ahli Madya',
+    'Pembina Jasa Konstruksi Ahli Pertama',
+    'Pembina Jasa Konstruksi Ahli Muda',
+    'Pembina Jasa Konstruksi Ahli Madya',
+    'Surveyor Pemetaan Terampil',
+    'Surveyor Pemetaan Ahli Pertama',
+    'Pranata Komputer Terampil',
+    'Pranata Komputer Mahir',
+    'Pranata Komputer Penyelia',
+    'Pranata Komputer Ahli Pertama',
+    'Pranata Komputer Ahli Muda',
+    'Pranata Komputer Ahli Madya',
+    'Arsiparis Terampil',
+    'Arsiparis Mahir',
+    'Arsiparis Penyelia',
+    'Arsiparis Ahli Pertama',
+    'Arsiparis Ahli Muda',
+    'Arsiparis Ahli Madya',
+    'Analis Kebijakan Ahli Pertama',
+    'Analis Kebijakan Ahli Muda',
+    'Analis Kebijakan Ahli Madya',
+    'Analis Pengelolaan Keuangan APBN Ahli Pertama',
+    'Analis Pengelolaan Keuangan APBN Ahli Muda',
+    'Analis Pengelolaan Keuangan APBN Ahli Madya',
+    'Pranata Keuangan APBN Terampil',
+    'Pranata Keuangan APBN Mahir',
+    'Pranata Keuangan APBN Penyelia',
+    'Analis Sumber Daya Manusia Aparatur Ahli Pertama',
+    'Analis Sumber Daya Manusia Aparatur Ahli Muda',
+    'Pranata Sumber Daya Manusia Aparatur Terampil',
+    'Pranata Sumber Daya Manusia Aparatur Mahir',
+    'Perencana Ahli Pertama',
+    'Perencana Ahli Muda',
+    'Perencana Ahli Madya',
+    'Pranata Hubungan Masyarakat Terampil',
+    'Pranata Hubungan Masyarakat Ahli Pertama',
+    'Auditor Ahli Pertama',
+    'Auditor Ahli Muda',
+    'Analis Hukum Ahli Pertama',
+    'Analis Hukum Ahli Muda',
+    'Statistisi Ahli Pertama',
+    'Penata Layanan Operasional',
+    'Pengelola Layanan Operasional',
+    'Operator Layanan Operasional',
+    'Penelaah Teknis Kebijakan',
+    'Pengadministrasi Perkantoran',
+    'Pengolah Data dan Informasi',
+    'Tenaga Pendukung Teknis',
+    'Tenaga Administrasi',
+    'Pramubakti',
+    'Satpam',
+    'Pengemudi'
+  ];
+  var lowerWords = {dan:1, atau:1, di:1, ke:1, dari:1, pada:1, untuk:1, yang:1};
+  var upperWords = {apbn:1, apbd:1, sdm:1, ppk:1, ppspm:1, asn:1, pns:1, pppk:1, pkp:1, bp3kp:1, pupr:1, it:1, tu:1, bmn:1, spbe:1};
+  function formatTitle(raw) {
+    var words = (raw || '').trim().replace(/\s+/g, ' ').split(' ');
+    if (words.length === 1 && words[0] === '') return '';
+    return words.map(function(w, idx){
+      var clean = w.toLowerCase();
+      var stripped = clean.replace(/[()]/g, '');
+      if (upperWords[stripped]) return w.toUpperCase();
+      if (idx > 0 && lowerWords[clean]) return clean;
+      if (clean.indexOf('/') !== -1) {
+        return clean.split('/').map(function(part){
+          return part ? part.charAt(0).toUpperCase() + part.slice(1) : '';
+        }).join('/');
+      }
+      return clean.charAt(0).toUpperCase() + clean.slice(1);
+    }).join(' ');
+  }
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  Array.prototype.slice.call(document.querySelectorAll('[data-jabatan-combo]')).forEach(function(combo){
+    var hidden = combo.querySelector('input[type="hidden"]');
+    var search = combo.querySelector('.jabatan-search');
+    var list = combo.querySelector('.combo-list');
+    if(!hidden || !search || !list) return;
+    function render(q){
+      var raw = (q || '').trim();
+      var term = raw.toLowerCase();
+      var html = '';
+      var exact = false;
+      for(var i = 0; i < jabatanOptions.length; i++){
+        var opt = jabatanOptions[i];
+        if(opt.toLowerCase() === term) exact = true;
+        if(term === '' || opt.toLowerCase().indexOf(term) !== -1){
+          var cls = opt === hidden.value ? 'combo-item active' : 'combo-item';
+          html += '<button type="button" class="' + cls + '" data-val="' + escHtml(opt) + '">' + escHtml(opt) + '</button>';
+        }
+      }
+      if(raw !== '' && !exact){
+        var formatted = formatTitle(raw);
+        html += '<button type="button" class="combo-item" data-val="' + escHtml(formatted) + '">+ Tambahkan &ldquo;' + escHtml(formatted) + '&rdquo;</button>';
+      }
+      list.innerHTML = html || '<div class="combo-empty">Ketik nama jabatan untuk menambahkan</div>';
+    }
+    search.addEventListener('focus', function(){ render(''); list.classList.add('open'); });
+    search.addEventListener('input', function(){
+      if(search.value.trim() === '' || hidden.value !== search.value.trim()){
+        hidden.value = '';
+      }
+      search.setCustomValidity('');
+      render(search.value);
+      list.classList.add('open');
+    });
+    list.addEventListener('mousedown', function(e){
+      var btn = e.target.closest('.combo-item');
+      if(!btn) return;
+      e.preventDefault();
+      var val = btn.getAttribute('data-val') || '';
+      hidden.value = val;
+      search.value = val;
+      search.setCustomValidity('');
+      list.classList.remove('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!combo.contains(e.target)){
+        list.classList.remove('open');
+        search.value = hidden.value || '';
+      }
+    });
+    var form = combo.closest('form');
+    if(form){
+      form.addEventListener('submit', function(e){
+        if(search.value.trim() !== '' && hidden.value.trim() === ''){
+          e.preventDefault();
+          search.setCustomValidity('Klik salah satu jabatan atau klik "+ Tambahkan" di daftar.');
+          search.reportValidity();
+          list.classList.add('open');
+        } else {
+          search.setCustomValidity('');
+        }
+      });
+    }
   });
 })();
 </script>
