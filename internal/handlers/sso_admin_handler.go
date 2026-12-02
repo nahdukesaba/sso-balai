@@ -106,36 +106,54 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 	}
 	setAccountPortalPageHeaders(c)
 	c.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data: https:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	pegawaiTotal := len(users)
+	pegawaiLengkap := 0
+	for _, u := range users {
+		if strings.TrimSpace(u.FullName) != "" &&
+			strings.TrimSpace(u.Phone) != "" &&
+			strings.TrimSpace(u.Golongan) != "" &&
+			(strings.TrimSpace(u.NIP) != "" || strings.TrimSpace(u.NIK) != "") {
+			pegawaiLengkap++
+		}
+	}
+	pegawaiBelumLengkap := pegawaiTotal - pegawaiLengkap
+
 	var out strings.Builder
 	ssoOrigin := requestOrigin(c)
 	err = ssoAdminTemplate.Execute(&out, struct {
-		AdminName    string
-		CSRF         string
-		Nonce        string
-		Tab          string
-		Search       string
-		Filter       string
-		Message      string
-		Error        string
-		SSOOrigin    string
-		DocsTemplate string
-		DocsMarkdown string
-		Apps         []appRow
-		Users        []repository.SSOAdminUser
+		AdminName           string
+		CSRF                string
+		Nonce               string
+		Tab                 string
+		Search              string
+		Filter              string
+		Message             string
+		Error               string
+		SSOOrigin           string
+		DocsTemplate        string
+		DocsMarkdown        string
+		Apps                []appRow
+		Users               []repository.SSOAdminUser
+		PegawaiTotal        int
+		PegawaiLengkap      int
+		PegawaiBelumLengkap int
 	}{
-		AdminName:    adminName,
-		CSRF:         csrf,
-		Nonce:        nonce,
-		Tab:          normalizeAdminTab(c.Query("tab")),
-		Search:       search,
-		Filter:       filter,
-		Message:      strings.TrimSpace(c.Query("msg")),
-		Error:        strings.TrimSpace(c.Query("err")),
-		SSOOrigin:    ssoOrigin,
-		DocsTemplate: buildSSOIntegrationMarkdownTemplate(ssoOrigin),
-		DocsMarkdown: buildSSOIntegrationMarkdown(ssoOrigin),
-		Apps:         appRows,
-		Users:        users,
+		AdminName:           adminName,
+		CSRF:                csrf,
+		Nonce:               nonce,
+		Tab:                 normalizeAdminTab(c.Query("tab")),
+		Search:              search,
+		Filter:              filter,
+		Message:             strings.TrimSpace(c.Query("msg")),
+		Error:               strings.TrimSpace(c.Query("err")),
+		SSOOrigin:           ssoOrigin,
+		DocsTemplate:        buildSSOIntegrationMarkdownTemplate(ssoOrigin),
+		DocsMarkdown:        buildSSOIntegrationMarkdown(ssoOrigin),
+		Apps:                appRows,
+		Users:               users,
+		PegawaiTotal:        pegawaiTotal,
+		PegawaiLengkap:      pegawaiLengkap,
+		PegawaiBelumLengkap: pegawaiBelumLengkap,
 	})
 	if err != nil {
 		return err
@@ -832,6 +850,15 @@ main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
 .doc-step h3{margin:0 0 .35rem;font-size:.95rem}
 .doc-step p{margin:0;font-size:.83rem;color:var(--muted);line-height:1.45}
 .code-pre{margin:0;padding:1.1rem 1.25rem;border-radius:.85rem;background:#0f172a;color:#f8fafc;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.8rem;line-height:1.55;overflow-x:auto;white-space:pre-wrap;word-break:break-word;max-height:38rem;overflow-y:auto}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1rem;margin-bottom:1.25rem}
+.stat-card{padding:1.1rem 1.25rem;border:1px solid var(--line);border-radius:1rem;background:#fff;box-shadow:var(--shadow)}
+.stat-card.ok{border-color:#a7f3d0;background:linear-gradient(135deg,#ecfdf5,#ffffff)}
+.stat-card.warn{border-color:#fde68a;background:linear-gradient(135deg,#fffbeb,#ffffff)}
+.stat-label{font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.stat-value{margin-top:.35rem;font-size:1.85rem;font-weight:800;line-height:1.1;color:var(--ink)}
+.stat-card.ok .stat-value{color:#047857}
+.stat-card.warn .stat-value{color:#b45309}
+.stat-sub{margin-top:.25rem;font-size:.78rem;color:var(--muted)}
 @media(max-width:860px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:static;min-height:auto}.side-sep{margin:.85rem 0 .65rem;padding-top:0}}
 `
 
@@ -995,6 +1022,23 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   </div>
 </section>
 {{else if eq .Tab "pegawai"}}
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Pegawai</div>
+    <div class="stat-value">{{.PegawaiTotal}}</div>
+    <div class="stat-sub">Sesuai filter aktif saat ini</div>
+  </div>
+  <div class="stat-card ok">
+    <div class="stat-label">Data Lengkap</div>
+    <div class="stat-value">{{.PegawaiLengkap}}</div>
+    <div class="stat-sub">Nama, NIP/NIK, Golongan &amp; HP terisi</div>
+  </div>
+  <div class="stat-card warn">
+    <div class="stat-label">Belum Lengkap</div>
+    <div class="stat-value">{{.PegawaiBelumLengkap}}</div>
+    <div class="stat-sub">Perlu dilengkapi pegawai / admin</div>
+  </div>
+</div>
 <section class="panel-box">
   <form method="get" action="/admin/sso" class="search-bar" id="pegawai-search-form">
     <input type="hidden" name="tab" value="pegawai">
