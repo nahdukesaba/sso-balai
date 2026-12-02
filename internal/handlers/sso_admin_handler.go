@@ -1319,14 +1319,13 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 <section class="panel-box">
   <form method="get" action="/admin/sso" class="search-bar" id="pegawai-search-form">
     <input type="hidden" name="tab" value="pegawai">
-    <input name="q" value="{{.Search}}" placeholder="Cari nama, NIP, NIK, jabatan, golongan..." autocomplete="off">
-    <select name="filter">
-      <option value="active" {{if eq .Filter "active"}}selected{{end}}>Aktif</option>
-      <option value="deleted" {{if eq .Filter "deleted"}}selected{{end}}>Nonaktif / Terhapus</option>
-      <option value="all" {{if eq .Filter "all"}}selected{{end}}>Semua</option>
+    <input id="pegawai-live-search" name="q" value="{{.Search}}" placeholder="Cari nama, NIP, NIK, jabatan, golongan..." autocomplete="off">
+    <select id="pegawai-status-filter" aria-label="Filter kelengkapan data">
+      <option value="all">Semua Status</option>
+      <option value="complete">Lengkap</option>
+      <option value="incomplete">Belum Lengkap</option>
     </select>
-    <button class="button sm" type="submit">Cari</button>
-    {{if .Search}}<a class="button secondary sm" href="/admin/sso?tab=pegawai">Reset</a>{{end}}
+    <button type="button" id="pegawai-reset-btn" class="button secondary sm" hidden>Reset</button>
   </form>
   <div class="table-wrap">
     <table class="users-table">
@@ -1343,7 +1342,8 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <tbody>
         {{range .Users}}
         {{$uid := .ID}}
-        <tr>
+        {{$isComplete := and .FullName .Phone .Golongan (or .NIP .NIK)}}
+        <tr data-pegawai-row data-status="{{if $isComplete}}complete{{else}}incomplete{{end}}" data-search-text="{{.GelarDepan}} {{.FullName}} {{.GelarBelakang}} {{.Email}} {{.NIP}} {{.NIK}} {{.Jabatan}} {{normalizeGolongan .Golongan}} {{.Phone}} {{.Alamat}}">
           <td>
             <strong>{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}</strong>
             <div class="muted" style="font-size:.78rem">{{.Email}}</div>
@@ -1359,7 +1359,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
           </td>
           <td>{{if .Phone}}{{.Phone}}{{else}}<span class="muted">-</span>{{end}}</td>
           <td>
-            {{if and .FullName .Phone .Golongan (or .NIP .NIK)}}
+            {{if $isComplete}}
               <span class="pill approved">Lengkap</span>
             {{else}}
               <span class="pill pending">Belum Lengkap</span>
@@ -1371,9 +1371,8 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
             </div>
           </td>
         </tr>
-        {{else}}
-        <tr><td colspan="6" class="muted">Tidak ada data pegawai yang cocok.</td></tr>
         {{end}}
+        <tr id="pegawai-empty-row" {{if .Users}}hidden{{end}}><td colspan="6" class="muted">Tidak ada data pegawai yang cocok.</td></tr>
       </tbody>
     </table>
   </div>
@@ -2056,6 +2055,43 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     nik.addEventListener('input', function(){ sync('nik'); });
     sync('');
   });
+  (function(){
+    var pForm = document.getElementById('pegawai-search-form');
+    var pSearch = document.getElementById('pegawai-live-search');
+    var pStatus = document.getElementById('pegawai-status-filter');
+    var pReset = document.getElementById('pegawai-reset-btn');
+    var pEmpty = document.getElementById('pegawai-empty-row');
+    if(!pForm || !pSearch || !pStatus) return;
+    var pRows = Array.prototype.slice.call(document.querySelectorAll('[data-pegawai-row]'));
+    function applyPegawaiFilter(){
+      var term = (pSearch.value || '').trim().toLowerCase();
+      var status = pStatus.value || 'all';
+      var visible = 0;
+      pRows.forEach(function(row){
+        var rowStatus = row.getAttribute('data-status') || '';
+        var text = (row.getAttribute('data-search-text') || '').toLowerCase();
+        var matchTerm = term === '' || text.indexOf(term) !== -1;
+        var matchStatus = status === 'all' || rowStatus === status;
+        var show = matchTerm && matchStatus;
+        row.hidden = !show;
+        if(show) visible++;
+      });
+      if(pEmpty) pEmpty.hidden = visible > 0;
+      if(pReset) pReset.hidden = (term === '' && status === 'all');
+    }
+    pForm.addEventListener('submit', function(e){ e.preventDefault(); applyPegawaiFilter(); });
+    pSearch.addEventListener('input', applyPegawaiFilter);
+    pStatus.addEventListener('change', applyPegawaiFilter);
+    if(pReset){
+      pReset.addEventListener('click', function(){
+        pSearch.value = '';
+        pStatus.value = 'all';
+        applyPegawaiFilter();
+        pSearch.focus();
+      });
+    }
+    applyPegawaiFilter();
+  })();
 })();
 </script>
   </div>
