@@ -428,6 +428,11 @@ func (h *BrowserSSOHandler) Exchange(c *fiber.Ctx) error {
 }
 
 func (h *BrowserSSOHandler) Session(c *fiber.Ctx) error {
+	setWidgetCORSHeaders(c)
+	c.Set(fiber.HeaderCacheControl, "private, no-store")
+	if c.Method() == fiber.MethodOptions {
+		return c.SendStatus(fiber.StatusNoContent)
+	}
 	if h == nil || h.service == nil {
 		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"authenticated": false})
 	}
