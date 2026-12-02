@@ -11,14 +11,20 @@ import (
 )
 
 type importedUserRow struct {
-	Email    string
-	FullName string
-	Jabatan  string
-	Phone    string
+	Email         string
+	FullName      string
+	NIP           string
+	NIK           string
+	Jabatan       string
+	Golongan      string
+	Phone         string
+	GelarDepan    string
+	GelarBelakang string
+	Alamat        string
 }
 
 // buildUserImportTemplateXLSX generates a standards-compliant .xlsx workbook via excelize
-// with columns: email, nama_lengkap, jabatan, no_hp (no password column; default is balaisumut).
+// with columns: email, nama_lengkap, nip, nik, jabatan, golongan, no_hp, gelar_depan, gelar_belakang, alamat.
 func buildUserImportTemplateXLSX() ([]byte, error) {
 	const sheetName = "Template User SSO"
 
@@ -29,7 +35,10 @@ func buildUserImportTemplateXLSX() ([]byte, error) {
 		return nil, err
 	}
 
-	headers := []string{"email", "nama_lengkap", "jabatan", "no_hp"}
+	headers := []string{
+		"email", "nama_lengkap", "nip", "nik", "jabatan",
+		"golongan", "no_hp", "gelar_depan", "gelar_belakang", "alamat",
+	}
 	for idx, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(idx+1, 1)
 		if err := f.SetCellValue(sheetName, cell, h); err != nil {
@@ -41,12 +50,18 @@ func buildUserImportTemplateXLSX() ([]byte, error) {
 		Font: &excelize.Font{Bold: true},
 	})
 	if err == nil {
-		_ = f.SetCellStyle(sheetName, "A1", "D1", headerStyle)
+		_ = f.SetCellStyle(sheetName, "A1", "J1", headerStyle)
 	}
 
 	examples := [][]string{
-		{"budi@bp3kpsumatera2.com", "Budi Santoso", "Kepala Seksi Perencanaan", "08123456789"},
-		{"sari@bp3kpsumatera2.com", "Sari Dewi", "Analis Kebijakan Ahli Pertama", ""},
+		{
+			"budi@bp3kpsumatera2.com", "Budi Santoso", "199001012020121001", "",
+			"Kepala Seksi Perencanaan", "III/c", "08123456789", "", "S.T., M.T.", "Medan",
+		},
+		{
+			"sari@bp3kpsumatera2.com", "Sari Dewi", "", "1271010101950001",
+			"Analis Kebijakan Ahli Pertama", "III/b", "", "", "S.Sos.", "",
+		},
 	}
 	for rIdx, row := range examples {
 		for cIdx, val := range row {
@@ -57,10 +72,13 @@ func buildUserImportTemplateXLSX() ([]byte, error) {
 		}
 	}
 
-	_ = f.SetColWidth(sheetName, "A", "A", 32)
-	_ = f.SetColWidth(sheetName, "B", "B", 28)
-	_ = f.SetColWidth(sheetName, "C", "C", 32)
-	_ = f.SetColWidth(sheetName, "D", "D", 18)
+	_ = f.SetColWidth(sheetName, "A", "A", 30)
+	_ = f.SetColWidth(sheetName, "B", "B", 26)
+	_ = f.SetColWidth(sheetName, "C", "D", 22)
+	_ = f.SetColWidth(sheetName, "E", "E", 30)
+	_ = f.SetColWidth(sheetName, "F", "G", 16)
+	_ = f.SetColWidth(sheetName, "H", "I", 16)
+	_ = f.SetColWidth(sheetName, "J", "J", 28)
 
 	buf, err := f.WriteToBuffer()
 	if err != nil {
@@ -125,6 +143,7 @@ func mapImportedUserRows(rawRows [][]string) []importedUserRow {
 	}
 
 	emailIdx, nameIdx, jabatanIdx, phoneIdx := 0, 1, 2, 3
+	nipIdx, nikIdx, golonganIdx, gelarDepanIdx, gelarBelakangIdx, alamatIdx := -1, -1, -1, -1, -1, -1
 	startRow := 0
 
 	// Detect header row automatically and map columns by name if present.
@@ -132,7 +151,7 @@ func mapImportedUserRows(rawRows [][]string) []importedUserRow {
 	isHeader := false
 	for _, cell := range first {
 		h := strings.ToLower(strings.TrimSpace(cell))
-		if h == "email" || strings.Contains(h, "nama") || strings.Contains(h, "jabatan") {
+		if h == "email" || strings.Contains(h, "nama") || strings.Contains(h, "jabatan") || h == "nip" || h == "nik" {
 			isHeader = true
 			break
 		}
@@ -147,10 +166,22 @@ func mapImportedUserRows(rawRows [][]string) []importedUserRow {
 				emailIdx = idx
 			case nameIdx == -1 && (strings.Contains(h, "nama") || h == "name" || h == "full_name"):
 				nameIdx = idx
+			case nipIdx == -1 && h == "nip":
+				nipIdx = idx
+			case nikIdx == -1 && h == "nik":
+				nikIdx = idx
 			case jabatanIdx == -1 && (strings.Contains(h, "jabatan") || strings.Contains(h, "posisi") || strings.Contains(h, "title")):
 				jabatanIdx = idx
+			case golonganIdx == -1 && (strings.Contains(h, "golongan") || h == "gol" || strings.Contains(h, "pangkat")):
+				golonganIdx = idx
 			case phoneIdx == -1 && (strings.Contains(h, "hp") || strings.Contains(h, "telp") || strings.Contains(h, "phone") || strings.Contains(h, "wa")):
 				phoneIdx = idx
+			case gelarDepanIdx == -1 && strings.Contains(h, "gelar") && strings.Contains(h, "depan"):
+				gelarDepanIdx = idx
+			case gelarBelakangIdx == -1 && strings.Contains(h, "gelar") && strings.Contains(h, "belakang"):
+				gelarBelakangIdx = idx
+			case alamatIdx == -1 && strings.Contains(h, "alamat"):
+				alamatIdx = idx
 			}
 		}
 		if emailIdx == -1 {
@@ -173,16 +204,20 @@ func mapImportedUserRows(rawRows [][]string) []importedUserRow {
 		row := rawRows[i]
 		email := strings.ToLower(getCol(row, emailIdx))
 		fullName := getCol(row, nameIdx)
-		jabatan := getCol(row, jabatanIdx)
-		phone := getCol(row, phoneIdx)
 		if email == "" && fullName == "" {
 			continue
 		}
 		result = append(result, importedUserRow{
-			Email:    email,
-			FullName: fullName,
-			Jabatan:  jabatan,
-			Phone:    phone,
+			Email:         email,
+			FullName:      fullName,
+			NIP:           getCol(row, nipIdx),
+			NIK:           getCol(row, nikIdx),
+			Jabatan:       getCol(row, jabatanIdx),
+			Golongan:      getCol(row, golonganIdx),
+			Phone:         getCol(row, phoneIdx),
+			GelarDepan:    getCol(row, gelarDepanIdx),
+			GelarBelakang: getCol(row, gelarBelakangIdx),
+			Alamat:        getCol(row, alamatIdx),
 		})
 	}
 	return result

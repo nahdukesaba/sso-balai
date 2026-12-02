@@ -626,13 +626,19 @@ func (h *BrowserSSOHandler) AdminSSOBulkImportUsers(c *fiber.Ctx) error {
 
 		existing, findErr := h.adminRepo.GetUserByEmail(c.UserContext(), row.Email)
 		if findErr == nil && existing != nil {
-			// Existing user: never duplicate or change password; backfill only empty fields (e.g. jabatan).
-			filled, fillErr := h.adminRepo.BackfillUserMissingFields(
+			// Existing user: never duplicate or change password; backfill only empty pegawai fields.
+			filled, fillErr := h.adminRepo.BackfillPegawaiMissingFields(
 				c.UserContext(),
 				existing.ID,
 				row.FullName,
 				row.Jabatan,
+				row.Golongan,
 				row.Phone,
+				row.NIP,
+				row.NIK,
+				row.Alamat,
+				row.GelarDepan,
+				row.GelarBelakang,
 			)
 			if fillErr != nil {
 				failCount++
@@ -662,6 +668,23 @@ func (h *BrowserSSOHandler) AdminSSOBulkImportUsers(c *fiber.Ctx) error {
 			defaultSSOUserPassword,
 			false,
 			false,
+		)
+		if err != nil {
+			failCount++
+			continue
+		}
+		_, _ = h.adminRepo.BackfillPegawaiMissingFields(
+			c.UserContext(),
+			uid,
+			row.FullName,
+			row.Jabatan,
+			row.Golongan,
+			row.Phone,
+			row.NIP,
+			row.NIK,
+			row.Alamat,
+			row.GelarDepan,
+			row.GelarBelakang,
 		)
 		if err != nil {
 			failCount++
@@ -1216,7 +1239,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     <button type="button" class="modal-close" data-close-modal="modal-bulk-import" aria-label="Tutup">&times;</button>
   </div>
   <div class="modal-body">
-    <p class="muted" style="margin-bottom:.75rem">Kolom template: <code>email</code>, <code>nama_lengkap</code>, <code>jabatan</code>, <code>no_hp</code> (tanpa kolom password — user baru otomatis memakai password default <strong>balaisumut</strong>). Jika email sudah ada di database, user <strong>tidak diduplikat</strong> dan password lama tidak diubah; kolom <strong>jabatan</strong> atau data yang masih kosong akan otomatis dilengkapi.</p>
+    <p class="muted" style="margin-bottom:.75rem">Kolom template: <code>email</code>, <code>nama_lengkap</code>, <code>nip</code>, <code>nik</code>, <code>jabatan</code>, <code>golongan</code>, <code>no_hp</code>, <code>gelar_depan</code>, <code>gelar_belakang</code>, <code>alamat</code> (tanpa kolom password — user baru otomatis memakai password default <strong>balaisumut</strong>). Jika email sudah ada di database, user <strong>tidak diduplikat</strong> dan password lama tidak diubah; data pegawai yang masih kosong akan otomatis dilengkapi.</p>
     <div style="margin-bottom:.9rem">
       <a href="/admin/sso/users/template.xlsx" class="button secondary sm">Download Template Excel (.xlsx)</a>
     </div>

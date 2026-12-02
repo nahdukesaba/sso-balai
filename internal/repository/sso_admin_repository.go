@@ -728,29 +728,77 @@ func (r *SSOAdminRepository) BackfillUserMissingFields(
 	jabatan string,
 	phone string,
 ) (bool, error) {
+	return r.BackfillPegawaiMissingFields(ctx, appUserID, fullName, jabatan, "", phone, "", "", "", "", "")
+}
+
+// BackfillPegawaiMissingFields fills empty pegawai fields without overwriting populated values.
+func (r *SSOAdminRepository) BackfillPegawaiMissingFields(
+	ctx context.Context,
+	appUserID string,
+	fullName string,
+	jabatan string,
+	golongan string,
+	phone string,
+	nip string,
+	nik string,
+	alamat string,
+	gelarDepan string,
+	gelarBelakang string,
+) (bool, error) {
 	cleanName := strings.TrimSpace(fullName)
 	cleanJabatan := strings.TrimSpace(jabatan)
+	cleanGolongan := strings.TrimSpace(golongan)
 	cleanPhone := strings.TrimSpace(phone)
-	if cleanName == "" && cleanJabatan == "" && cleanPhone == "" {
+	cleanNIP := strings.TrimSpace(nip)
+	cleanNIK := strings.TrimSpace(nik)
+	cleanAlamat := strings.TrimSpace(alamat)
+	cleanGelarDepan := strings.TrimSpace(gelarDepan)
+	cleanGelarBelakang := strings.TrimSpace(gelarBelakang)
+	if cleanName == "" && cleanJabatan == "" && cleanGolongan == "" && cleanPhone == "" &&
+		cleanNIP == "" && cleanNIK == "" && cleanAlamat == "" && cleanGelarDepan == "" && cleanGelarBelakang == "" {
 		return false, nil
 	}
 
 	tag, err := r.pool.Exec(
 		ctx,
-		`INSERT INTO public.app_pegawai (app_user_id, full_name, jabatan, phone)
-		 VALUES ($1::uuid, $2, $3, NULLIF($4, ''))
-		 ON CONFLICT (app_user_id) DO UPDATE
-		 SET full_name = CASE WHEN COALESCE(TRIM(public.app_pegawai.full_name), '') = '' AND EXCLUDED.full_name <> '' THEN EXCLUDED.full_name ELSE public.app_pegawai.full_name END,
-		     jabatan = CASE WHEN COALESCE(TRIM(public.app_pegawai.jabatan), '') = '' AND EXCLUDED.jabatan <> '' THEN EXCLUDED.jabatan ELSE public.app_pegawai.jabatan END,
-		     phone = CASE WHEN COALESCE(TRIM(public.app_pegawai.phone), '') = '' AND COALESCE(EXCLUDED.phone, '') <> '' THEN EXCLUDED.phone ELSE public.app_pegawai.phone END,
-		     updated_at = now()
-		 WHERE (COALESCE(TRIM(public.app_pegawai.full_name), '') = '' AND $2 <> '')
-		    OR (COALESCE(TRIM(public.app_pegawai.jabatan), '') = '' AND $3 <> '')
-		    OR (COALESCE(TRIM(public.app_pegawai.phone), '') = '' AND $4 <> '')`,
+		`INSERT INTO public.app_pegawai (
+			app_user_id, full_name, jabatan, golongan, phone,
+			nip, nik, alamat, gelar_depan, gelar_belakang
+		)
+		VALUES (
+			$1::uuid, $2, $3, $4, NULLIF($5, ''),
+			NULLIF($6, ''), NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, '')
+		)
+		ON CONFLICT (app_user_id) DO UPDATE
+		SET full_name = CASE WHEN COALESCE(TRIM(public.app_pegawai.full_name), '') = '' AND EXCLUDED.full_name <> '' THEN EXCLUDED.full_name ELSE public.app_pegawai.full_name END,
+		    jabatan = CASE WHEN COALESCE(TRIM(public.app_pegawai.jabatan), '') = '' AND EXCLUDED.jabatan <> '' THEN EXCLUDED.jabatan ELSE public.app_pegawai.jabatan END,
+		    golongan = CASE WHEN COALESCE(TRIM(public.app_pegawai.golongan), '') = '' AND EXCLUDED.golongan <> '' THEN EXCLUDED.golongan ELSE public.app_pegawai.golongan END,
+		    phone = CASE WHEN COALESCE(TRIM(public.app_pegawai.phone), '') = '' AND COALESCE(EXCLUDED.phone, '') <> '' THEN EXCLUDED.phone ELSE public.app_pegawai.phone END,
+		    nip = CASE WHEN COALESCE(TRIM(public.app_pegawai.nip), '') = '' AND COALESCE(EXCLUDED.nip, '') <> '' THEN EXCLUDED.nip ELSE public.app_pegawai.nip END,
+		    nik = CASE WHEN COALESCE(TRIM(public.app_pegawai.nik), '') = '' AND COALESCE(EXCLUDED.nik, '') <> '' THEN EXCLUDED.nik ELSE public.app_pegawai.nik END,
+		    alamat = CASE WHEN COALESCE(TRIM(public.app_pegawai.alamat), '') = '' AND COALESCE(EXCLUDED.alamat, '') <> '' THEN EXCLUDED.alamat ELSE public.app_pegawai.alamat END,
+		    gelar_depan = CASE WHEN COALESCE(TRIM(public.app_pegawai.gelar_depan), '') = '' AND COALESCE(EXCLUDED.gelar_depan, '') <> '' THEN EXCLUDED.gelar_depan ELSE public.app_pegawai.gelar_depan END,
+		    gelar_belakang = CASE WHEN COALESCE(TRIM(public.app_pegawai.gelar_belakang), '') = '' AND COALESCE(EXCLUDED.gelar_belakang, '') <> '' THEN EXCLUDED.gelar_belakang ELSE public.app_pegawai.gelar_belakang END,
+		    updated_at = now()
+		WHERE (COALESCE(TRIM(public.app_pegawai.full_name), '') = '' AND $2 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.jabatan), '') = '' AND $3 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.golongan), '') = '' AND $4 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.phone), '') = '' AND $5 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.nip), '') = '' AND $6 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.nik), '') = '' AND $7 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.alamat), '') = '' AND $8 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.gelar_depan), '') = '' AND $9 <> '')
+		   OR (COALESCE(TRIM(public.app_pegawai.gelar_belakang), '') = '' AND $10 <> '')`,
 		strings.TrimSpace(appUserID),
 		cleanName,
 		cleanJabatan,
+		cleanGolongan,
 		cleanPhone,
+		cleanNIP,
+		cleanNIK,
+		cleanAlamat,
+		cleanGelarDepan,
+		cleanGelarBelakang,
 	)
 	if err != nil {
 		return false, err
