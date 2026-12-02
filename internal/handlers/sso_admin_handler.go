@@ -913,6 +913,7 @@ main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
 .combo-item{display:block;width:100%;text-align:left;padding:.45rem .65rem;border:0;border-radius:.4rem;background:transparent;font:inherit;font-size:.84rem;color:var(--ink);cursor:pointer}
 .combo-item:hover,.combo-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .combo-empty{padding:.55rem .7rem;font-size:.82rem;color:var(--muted)}
+input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 @media(max-width:860px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:static;min-height:auto}.side-sep{margin:.85rem 0 .65rem;padding-top:0}}
 `
 
@@ -1252,7 +1253,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <button type="button" class="modal-close" data-close-modal="modal-pegawai-{{$uid}}" aria-label="Tutup">&times;</button>
     </div>
     <div class="modal-body">
-      <form method="post" action="/admin/sso/pegawai/save" class="form-grid">
+      <form method="post" action="/admin/sso/pegawai/save" class="form-grid" data-pegawai-form>
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <input type="hidden" name="app_user_id" value="{{$uid}}">
         <input type="hidden" name="q" value="{{$.Search}}">
@@ -1260,8 +1261,8 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         <div class="full"><label>Nama Lengkap</label><input name="full_name" value="{{.FullName}}" required></div>
         <div><label>Gelar Depan</label><input name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div>
         <div><label>Gelar Belakang</label><input name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div>
-        <div><label>NIP</label><input name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div>
-        <div><label>NIK</label><input name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div>
+        <div><label>NIP</label><input name="nip" value="{{.NIP}}" placeholder="18 digit NIP" data-nip-input></div>
+        <div><label>NIK</label><input name="nik" value="{{.NIK}}" placeholder="16 digit NIK" data-nik-input></div>
         <div><label>Jabatan</label><div class="combo" data-jabatan-combo><input type="hidden" name="jabatan" value="{{.Jabatan}}"><input type="text" class="jabatan-search" value="{{.Jabatan}}" autocomplete="off" placeholder="Cari atau ketik jabatan..."><span class="combo-arrow">&#9662;</span><div class="combo-list" role="listbox"></div></div></div>
         {{$gol := normalizeGolongan .Golongan}}
         <div><label>Golongan</label><select name="golongan">
@@ -1964,6 +1965,40 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         }
       });
     }
+  });
+  Array.prototype.slice.call(document.querySelectorAll('[data-pegawai-form]')).forEach(function(form){
+    var nip = form.querySelector('[data-nip-input]');
+    var nik = form.querySelector('[data-nik-input]');
+    if(!nip || !nik) return;
+    function sync(source){
+      var hasNip = nip.value.trim() !== '';
+      var hasNik = nik.value.trim() !== '';
+      if(source === 'nip' && hasNip){
+        nik.value = '';
+        nik.disabled = true;
+        nip.disabled = false;
+        return;
+      }
+      if(source === 'nik' && hasNik){
+        nip.value = '';
+        nip.disabled = true;
+        nik.disabled = false;
+        return;
+      }
+      if(hasNip && !hasNik){
+        nik.disabled = true;
+        nip.disabled = false;
+      } else if(hasNik && !hasNip){
+        nip.disabled = true;
+        nik.disabled = false;
+      } else {
+        nip.disabled = false;
+        nik.disabled = false;
+      }
+    }
+    nip.addEventListener('input', function(){ sync('nip'); });
+    nik.addEventListener('input', function(){ sync('nik'); });
+    sync('');
   });
 })();
 </script>
