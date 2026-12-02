@@ -112,7 +112,7 @@ func (h *BrowserSSOHandler) CompleteProfileSubmit(c *fiber.Ctx) error {
 	fullName := strings.TrimSpace(c.FormValue("full_name"))
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	jabatan := formatJabatan(c.FormValue("jabatan"))
-	golongan := strings.TrimSpace(c.FormValue("golongan"))
+	golongan := normalizeGolongan(c.FormValue("golongan"))
 	nip := strings.TrimSpace(c.FormValue("nip"))
 	nik := strings.TrimSpace(c.FormValue("nik"))
 	alamat := strings.TrimSpace(c.FormValue("alamat"))
@@ -214,7 +214,7 @@ func (h *BrowserSSOHandler) renderCompleteProfile(
 		FullName:       fullNameVal,
 		Phone:          phoneVal,
 		Jabatan:        p.Jabatan,
-		Golongan:       p.Golongan,
+		Golongan:       normalizeGolongan(p.Golongan),
 		NIP:            derefStr(p.NIP),
 		NIK:            derefStr(p.NIK),
 		Alamat:         derefStr(p.Alamat),
@@ -470,41 +470,41 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 })();
 (function(){
   var options = [
-    {v:'I/a', l:'I/a — Juru Muda'},
-    {v:'I/b', l:'I/b — Juru Muda Tingkat I'},
-    {v:'I/c', l:'I/c — Juru'},
-    {v:'I/d', l:'I/d — Juru Tingkat I'},
-    {v:'II/a', l:'II/a — Pengatur Muda'},
-    {v:'II/b', l:'II/b — Pengatur Muda Tingkat I'},
-    {v:'II/c', l:'II/c — Pengatur'},
-    {v:'II/d', l:'II/d — Pengatur Tingkat I'},
-    {v:'III/a', l:'III/a — Penata Muda'},
-    {v:'III/b', l:'III/b — Penata Muda Tingkat I'},
-    {v:'III/c', l:'III/c — Penata'},
-    {v:'III/d', l:'III/d — Penata Tingkat I'},
-    {v:'IV/a', l:'IV/a — Pembina'},
-    {v:'IV/b', l:'IV/b — Pembina Tingkat I'},
-    {v:'IV/c', l:'IV/c — Pembina Utama Muda'},
-    {v:'IV/d', l:'IV/d — Pembina Utama Madya'},
-    {v:'IV/e', l:'IV/e — Pembina Utama'},
-    {v:'PPPK I', l:'PPPK Golongan I'},
-    {v:'PPPK II', l:'PPPK Golongan II'},
-    {v:'PPPK III', l:'PPPK Golongan III'},
-    {v:'PPPK IV', l:'PPPK Golongan IV'},
-    {v:'PPPK V', l:'PPPK Golongan V'},
-    {v:'PPPK VI', l:'PPPK Golongan VI'},
-    {v:'PPPK VII', l:'PPPK Golongan VII'},
-    {v:'PPPK VIII', l:'PPPK Golongan VIII'},
-    {v:'PPPK IX', l:'PPPK Golongan IX'},
-    {v:'PPPK X', l:'PPPK Golongan X'},
-    {v:'PPPK XI', l:'PPPK Golongan XI'},
-    {v:'PPPK XII', l:'PPPK Golongan XII'},
-    {v:'PPPK XIII', l:'PPPK Golongan XIII'},
-    {v:'PPPK XIV', l:'PPPK Golongan XIV'},
-    {v:'PPPK XV', l:'PPPK Golongan XV'},
-    {v:'PPPK XVI', l:'PPPK Golongan XVI'},
-    {v:'PPPK XVII', l:'PPPK Golongan XVII'},
-    {v:'Non-ASN', l:'Non-ASN / Kontrak'}
+    {v:'Juru Muda - I/a', l:'Juru Muda - I/a'},
+    {v:'Juru Muda Tingkat I - I/b', l:'Juru Muda Tingkat I - I/b'},
+    {v:'Juru - I/c', l:'Juru - I/c'},
+    {v:'Juru Tingkat I - I/d', l:'Juru Tingkat I - I/d'},
+    {v:'Pengatur Muda - II/a', l:'Pengatur Muda - II/a'},
+    {v:'Pengatur Muda Tingkat I - II/b', l:'Pengatur Muda Tingkat I - II/b'},
+    {v:'Pengatur - II/c', l:'Pengatur - II/c'},
+    {v:'Pengatur Tingkat I - II/d', l:'Pengatur Tingkat I - II/d'},
+    {v:'Penata Muda - III/a', l:'Penata Muda - III/a'},
+    {v:'Penata Muda Tingkat I - III/b', l:'Penata Muda Tingkat I - III/b'},
+    {v:'Penata - III/c', l:'Penata - III/c'},
+    {v:'Penata Tingkat I - III/d', l:'Penata Tingkat I - III/d'},
+    {v:'Pembina - IV/a', l:'Pembina - IV/a'},
+    {v:'Pembina Tingkat I - IV/b', l:'Pembina Tingkat I - IV/b'},
+    {v:'Pembina Utama Muda - IV/c', l:'Pembina Utama Muda - IV/c'},
+    {v:'Pembina Utama Madya - IV/d', l:'Pembina Utama Madya - IV/d'},
+    {v:'Pembina Utama - IV/e', l:'Pembina Utama - IV/e'},
+    {v:'PPPK Golongan I', l:'PPPK Golongan I'},
+    {v:'PPPK Golongan II', l:'PPPK Golongan II'},
+    {v:'PPPK Golongan III', l:'PPPK Golongan III'},
+    {v:'PPPK Golongan IV', l:'PPPK Golongan IV'},
+    {v:'PPPK Golongan V', l:'PPPK Golongan V'},
+    {v:'PPPK Golongan VI', l:'PPPK Golongan VI'},
+    {v:'PPPK Golongan VII', l:'PPPK Golongan VII'},
+    {v:'PPPK Golongan VIII', l:'PPPK Golongan VIII'},
+    {v:'PPPK Golongan IX', l:'PPPK Golongan IX'},
+    {v:'PPPK Golongan X', l:'PPPK Golongan X'},
+    {v:'PPPK Golongan XI', l:'PPPK Golongan XI'},
+    {v:'PPPK Golongan XII', l:'PPPK Golongan XII'},
+    {v:'PPPK Golongan XIII', l:'PPPK Golongan XIII'},
+    {v:'PPPK Golongan XIV', l:'PPPK Golongan XIV'},
+    {v:'PPPK Golongan XV', l:'PPPK Golongan XV'},
+    {v:'PPPK Golongan XVI', l:'PPPK Golongan XVI'},
+    {v:'PPPK Golongan XVII', l:'PPPK Golongan XVII'},
+    {v:'Non-ASN / Kontrak', l:'Non-ASN / Kontrak'}
   ];
   var combo = document.getElementById('golongan-combo');
   var hidden = document.getElementById('golongan');
