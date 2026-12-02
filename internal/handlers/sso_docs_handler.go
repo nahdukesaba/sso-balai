@@ -239,13 +239,24 @@ Content-Type: application/json
   "expiresIn": 3600,
   "expiresAt": 1763612345,
   "sid": "d8f9e0a1-...",
+  "role": "user",
+  "profileComplete": false,
+  "missingFields": ["golongan", "nip_or_nik"],
   "user": {
     "id": "8f14e45f-...",
-    "authUserId": "c2a1b3d4-...",
     "email": "pegawai@bp3kpsumatera2.com",
     "fullName": "Budi Santoso",
+    "phone": "08123456789"
+  },
+  "pegawai": {
+    "id": "a1b2c3d4-...",
+    "appUserId": "8f14e45f-...",
+    "fullName": "Budi Santoso",
     "phone": "08123456789",
-    "isActive": true
+    "jabatan": "Penata Kelola Perumahan",
+    "golongan": "",
+    "nip": null,
+    "nik": null
   },
   "applications": [
     {
@@ -350,11 +361,48 @@ export function AppLauncher({
 
 ---
 
-## 6. Checklist Verifikasi Integrasi (Definition of Done)
+## 6. Aturan Database (` + "`app_users`" + ` vs ` + "`app_pegawai`" + `), Popup Lengkapi Data, & Edit Profil Terpusat
+
+### 6.1 Aturan Akses Database (Wajib Dipatuhi!)
+- **Jangan membaca atau menulis data profil ke ` + "`public.app_users`" + `**: Tabel ` + "`public.app_users`" + ` **hanya** untuk identitas inti & kredensial (` + "`id`" + `, ` + "`email`" + `, ` + "`auth_user_id`" + `, ` + "`is_sso_admin`" + `).
+- Seluruh biodata pegawai (` + "`full_name`" + `, ` + "`phone`" + `, ` + "`jabatan`" + `, ` + "`golongan`" + `, ` + "`nip`" + `, ` + "`nik`" + `, ` + "`alamat`" + `, ` + "`gelar_depan`" + `, ` + "`gelar_belakang`" + `) tersimpan terpusat di **` + "`public.app_pegawai`" + `** (relasi ` + "`app_user_id -> public.app_users(id)`" + `).
+- Website klien sebaiknya mengambil profil user langsung dari API SSO (` + "`POST /api/v1/auth/sso/exchange`" + `, ` + "`GET /api/v1/auth/sso/session`" + `, atau ` + "`GET /api/v1/auth/me`" + `), bukan query langsung ke ` + "`app_users`" + `. Jika backend memang harus query PostgreSQL langsung, baca ` + "`full_name`" + `, ` + "`phone`" + `, ` + "`jabatan`" + `, ` + "`golongan`" + `, ` + "`nip`" + ` dari ` + "`public.app_pegawai`" + `.
+- Jangan menulis ` + "`role`" + ` atau ` + "`status`" + ` aplikasi ke ` + "`app_users`" + `; autorisasi per aplikasi dikelola oleh ` + "`public.app_memberships`" + ` dan dikembalikan oleh API SSO.
+
+### 6.2 Popup "Lengkapi Data Pegawai" (Redirect ke SSO)
+Saat user berhasil login (atau ketika sesi dimuat), periksa field ` + "`profileComplete`" + ` dari response ` + "`/api/v1/auth/sso/exchange`" + ` atau ` + "`GET __SSO_ORIGIN__/api/v1/auth/me`" + `.
+Jika ` + "`profileComplete === false`" + `, tampilkan popup/modal non-blocking yang mengarahkan user ke halaman **Lengkapi Data** di SSO dengan parameter ` + "`return_to`" + `:
+
+` + "```ts" + `
+// Contoh URL tujuan dari aplikasi klien
+const lengkapiDataUrl = new URL("__SSO_ORIGIN__/lengkapi-data");
+lengkapiDataUrl.searchParams.set("return_to", window.location.href);
+
+// Jika session.profileComplete === false, tampilkan modal dengan tombol menuju:
+// lengkapiDataUrl.toString()
+` + "```" + `
+
+### 6.3 Edit Profil & Ganti Password Terpusat (` + "`/profile`" + `)
+**Jangan membuat halaman edit profil atau ganti password terpisah** di website **__APP_NAME__**. Arahkan menu **Edit Profil / Akun** di navbar/sidebar ke SSO:
+
+` + "```ts" + `
+const editProfileUrl = new URL("__SSO_ORIGIN__/profile");
+editProfileUrl.searchParams.set("return_to", window.location.href);
+` + "```" + `
+
+- Di halaman ` + "`__SSO_ORIGIN__/profile`" + `, user dapat mengubah **Nama Lengkap**, **No. HP**, **Alamat**, serta **Password Baru** secara aman (terikat ke sesi ` + "`sso_session`" + ` aktif), lalu otomatis dikembalikan ke ` + "`return_to`" + `.
+- Setelah user kembali ke **__APP_NAME__**, panggil ulang ` + "`GET __SSO_ORIGIN__/api/v1/auth/me`" + ` (dengan ` + "`Authorization: Bearer <accessToken>`" + `) agar nama, nomor HP, dan status ` + "`profileComplete`" + ` di UI langsung terbarui.
+
+---
+
+## 7. Checklist Verifikasi Integrasi (Definition of Done)
 
 Pastikan seluruh poin berikut terpenuhi sebelum menyatakan integrasi selesai:
 - [ ] ` + "`Client ID`" + ` menggunakan ` + "`__CLIENT_ID__`" + ` dan ` + "`Redirect URI`" + ` menggunakan ` + "`__REDIRECT_URI__`" + `.
 - [ ] Klik tombol Login SSO di website target mengarahkan ke ` + "`__SSO_ORIGIN__/authorize`" + ` dengan parameter ` + "`code_challenge_method=S256`" + `.
 - [ ] Route callback memvalidasi ` + "`state`" + `, memanggil ` + "`POST __SSO_ORIGIN__/api/v1/auth/sso/exchange`" + `, menyimpan sesi user beserta role (` + "`user`" + ` atau ` + "`admin`" + ` untuk ` + "`__APP_CODE__`" + `), lalu mengarahkan ke halaman utama/dashboard.
+- [ ] Tidak ada query baca/tulis kolom profil ke ` + "`public.app_users`" + `; seluruh biodata pegawai diambil dari API SSO atau ` + "`public.app_pegawai`" + `.
+- [ ] Jika ` + "`profileComplete === false`" + `, tampil popup yang mengarahkan ke ` + "`__SSO_ORIGIN__/lengkapi-data?return_to=<url_asal>`" + `.
+- [ ] Menu **Edit Profil / Ubah Password** mengarah ke ` + "`__SSO_ORIGIN__/profile?return_to=<url_asal>`" + `.
 - [ ] Widget ` + "`<bp3kp-app-switcher current-app=\"__APP_CODE__\">`" + ` **hanya tampil setelah user terautentikasi & terautorisasi (` + "`approved`" + `)** di header/navbar dan menampilkan daftar aplikasi ` + "`approved`" + ` beserta logonya dari ` + "`__SSO_ORIGIN__/api/v1/auth/apps`" + `.
 `
