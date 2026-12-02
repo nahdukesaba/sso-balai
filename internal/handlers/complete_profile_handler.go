@@ -419,8 +419,16 @@ var completeProfileTemplate = template.Must(template.New("complete-profile").Par
 .form-grid label{margin-top:0}
 textarea{width:100%;margin-top:.35rem;padding:.68rem .85rem;border:1px solid #cbd5e1;border-radius:.55rem;font:inherit;font-size:.92rem;background:#fff}
 input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
+.combo{position:relative;margin-top:.35rem}
+.combo input{margin-top:0;padding-right:2.2rem}
+.combo-arrow{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted);font-size:.75rem}
+.combo-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;max-height:14rem;overflow-y:auto;background:#fff;border:1px solid #cbd5e1;border-radius:.6rem;box-shadow:0 12px 24px rgba(15,23,42,.12);padding:.25rem}
+.combo-list.open{display:block}
+.combo-item{display:flex;justify-content:space-between;gap:.5rem;width:100%;text-align:left;padding:.5rem .7rem;border:0;border-radius:.4rem;background:transparent;font:inherit;font-size:.86rem;color:var(--ink);cursor:pointer}
+.combo-item:hover,.combo-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.combo-empty{padding:.6rem .75rem;font-size:.82rem;color:var(--muted)}
 .ok{padding:.75rem .95rem;border-radius:.6rem;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:.88rem;font-weight:600;margin:1rem 0 0}
-</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Lengkapi Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="email">Email Akun Balai</label><input id="email" value="{{.Email}}" disabled></div><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan">Jabatan (opsional)</label><input id="jabatan" name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div><div><label for="golongan">Golongan *</label><input id="golongan" name="golongan" value="{{.Golongan}}" placeholder="mis. III/c, IV/a, IX" required></div><div><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main><script nonce="{{.Nonce}}">
+</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Lengkapi Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="email">Email Akun Balai</label><input id="email" value="{{.Email}}" disabled></div><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan">Jabatan (opsional)</label><input id="jabatan" name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div><div><label for="golongan_search">Golongan *</label><div class="combo" id="golongan-combo"><input type="hidden" id="golongan" name="golongan" value="{{.Golongan}}"><input id="golongan_search" type="text" autocomplete="off" placeholder="Cari golongan (mis. III/c, Penata, PPPK)..." required><span class="combo-arrow">&#9662;</span><div class="combo-list" id="golongan-list" role="listbox"></div></div></div><div><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main><script nonce="{{.Nonce}}">
 (function(){
   var nip = document.getElementById('nip');
   var nik = document.getElementById('nik');
@@ -454,5 +462,117 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
   nip.addEventListener('input', function(){ sync('nip'); });
   nik.addEventListener('input', function(){ sync('nik'); });
   sync('');
+})();
+(function(){
+  var options = [
+    {v:'I/a', l:'I/a — Juru Muda'},
+    {v:'I/b', l:'I/b — Juru Muda Tingkat I'},
+    {v:'I/c', l:'I/c — Juru'},
+    {v:'I/d', l:'I/d — Juru Tingkat I'},
+    {v:'II/a', l:'II/a — Pengatur Muda'},
+    {v:'II/b', l:'II/b — Pengatur Muda Tingkat I'},
+    {v:'II/c', l:'II/c — Pengatur'},
+    {v:'II/d', l:'II/d — Pengatur Tingkat I'},
+    {v:'III/a', l:'III/a — Penata Muda'},
+    {v:'III/b', l:'III/b — Penata Muda Tingkat I'},
+    {v:'III/c', l:'III/c — Penata'},
+    {v:'III/d', l:'III/d — Penata Tingkat I'},
+    {v:'IV/a', l:'IV/a — Pembina'},
+    {v:'IV/b', l:'IV/b — Pembina Tingkat I'},
+    {v:'IV/c', l:'IV/c — Pembina Utama Muda'},
+    {v:'IV/d', l:'IV/d — Pembina Utama Madya'},
+    {v:'IV/e', l:'IV/e — Pembina Utama'},
+    {v:'PPPK I', l:'PPPK Golongan I'},
+    {v:'PPPK II', l:'PPPK Golongan II'},
+    {v:'PPPK III', l:'PPPK Golongan III'},
+    {v:'PPPK IV', l:'PPPK Golongan IV'},
+    {v:'PPPK V', l:'PPPK Golongan V'},
+    {v:'PPPK VI', l:'PPPK Golongan VI'},
+    {v:'PPPK VII', l:'PPPK Golongan VII'},
+    {v:'PPPK VIII', l:'PPPK Golongan VIII'},
+    {v:'PPPK IX', l:'PPPK Golongan IX'},
+    {v:'PPPK X', l:'PPPK Golongan X'},
+    {v:'PPPK XI', l:'PPPK Golongan XI'},
+    {v:'PPPK XII', l:'PPPK Golongan XII'},
+    {v:'PPPK XIII', l:'PPPK Golongan XIII'},
+    {v:'PPPK XIV', l:'PPPK Golongan XIV'},
+    {v:'PPPK XV', l:'PPPK Golongan XV'},
+    {v:'PPPK XVI', l:'PPPK Golongan XVI'},
+    {v:'PPPK XVII', l:'PPPK Golongan XVII'},
+    {v:'Non-ASN', l:'Non-ASN / Kontrak'}
+  ];
+  var combo = document.getElementById('golongan-combo');
+  var hidden = document.getElementById('golongan');
+  var search = document.getElementById('golongan_search');
+  var list = document.getElementById('golongan-list');
+  if (!combo || !hidden || !search || !list) return;
+
+  function labelFor(val) {
+    for (var i = 0; i < options.length; i++) {
+      if (options[i].v === val) return options[i].l;
+    }
+    return val;
+  }
+
+  function render(q) {
+    var term = (q || '').trim().toLowerCase();
+    var html = '';
+    var count = 0;
+    for (var i = 0; i < options.length; i++) {
+      var o = options[i];
+      if (term === '' || o.v.toLowerCase().indexOf(term) !== -1 || o.l.toLowerCase().indexOf(term) !== -1) {
+        var cls = o.v === hidden.value ? 'combo-item active' : 'combo-item';
+        html += '<button type="button" class="' + cls + '" data-val="' + o.v + '">' + o.l + '</button>';
+        count++;
+      }
+    }
+    list.innerHTML = count > 0 ? html : '<div class="combo-empty">Golongan tidak ditemukan</div>';
+  }
+
+  if (hidden.value) {
+    search.value = labelFor(hidden.value);
+  }
+  render('');
+
+  search.addEventListener('focus', function(){
+    render('');
+    list.classList.add('open');
+  });
+  search.addEventListener('input', function(){
+    hidden.value = '';
+    render(search.value);
+    list.classList.add('open');
+  });
+  list.addEventListener('mousedown', function(e){
+    var btn = e.target.closest('.combo-item');
+    if (!btn) return;
+    e.preventDefault();
+    var val = btn.getAttribute('data-val') || '';
+    hidden.value = val;
+    search.value = labelFor(val);
+    search.setCustomValidity('');
+    list.classList.remove('open');
+  });
+  document.addEventListener('click', function(e){
+    if (!combo.contains(e.target)) {
+      list.classList.remove('open');
+      if (hidden.value) {
+        search.value = labelFor(hidden.value);
+      }
+    }
+  });
+  var form = combo.closest('form');
+  if (form) {
+    form.addEventListener('submit', function(e){
+      if (!hidden.value.trim()) {
+        e.preventDefault();
+        search.setCustomValidity('Pilih golongan dari daftar yang tersedia.');
+        search.reportValidity();
+        list.classList.add('open');
+      } else {
+        search.setCustomValidity('');
+      }
+    });
+  }
 })();
 </script></body></html>`))
