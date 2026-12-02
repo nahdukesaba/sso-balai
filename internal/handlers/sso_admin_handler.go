@@ -118,6 +118,19 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 	}
 	pegawaiBelumLengkap := pegawaiTotal - pegawaiLengkap
 
+	appsTotal := len(apps)
+	appsActive := 0
+	appsPrivate := 0
+	for _, a := range apps {
+		if a.IsActive {
+			appsActive++
+		}
+		if strings.EqualFold(strings.TrimSpace(a.AccessPolicy), "RESTRICTED") {
+			appsPrivate++
+		}
+	}
+	appsInactive := appsTotal - appsActive
+
 	var out strings.Builder
 	ssoOrigin := requestOrigin(c)
 	err = ssoAdminTemplate.Execute(&out, struct {
@@ -137,6 +150,10 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		PegawaiTotal        int
 		PegawaiLengkap      int
 		PegawaiBelumLengkap int
+		AppsTotal           int
+		AppsActive          int
+		AppsInactive        int
+		AppsPrivate         int
 	}{
 		AdminName:           adminName,
 		CSRF:                csrf,
@@ -154,6 +171,10 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		PegawaiTotal:        pegawaiTotal,
 		PegawaiLengkap:      pegawaiLengkap,
 		PegawaiBelumLengkap: pegawaiBelumLengkap,
+		AppsTotal:           appsTotal,
+		AppsActive:          appsActive,
+		AppsInactive:        appsInactive,
+		AppsPrivate:         appsPrivate,
 	})
 	if err != nil {
 		return err
@@ -877,10 +898,12 @@ main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
 .stat-card{padding:1.1rem 1.25rem;border:1px solid var(--line);border-radius:1rem;background:#fff;box-shadow:var(--shadow)}
 .stat-card.ok{border-color:#a7f3d0;background:linear-gradient(135deg,#ecfdf5,#ffffff)}
 .stat-card.warn{border-color:#fde68a;background:linear-gradient(135deg,#fffbeb,#ffffff)}
+.stat-card.danger{border-color:#fecaca;background:linear-gradient(135deg,#fef2f2,#ffffff)}
 .stat-label{font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .stat-value{margin-top:.35rem;font-size:1.85rem;font-weight:800;line-height:1.1;color:var(--ink)}
 .stat-card.ok .stat-value{color:#047857}
 .stat-card.warn .stat-value{color:#b45309}
+.stat-card.danger .stat-value{color:#b91c1c}
 .stat-sub{margin-top:.25rem;font-size:.78rem;color:var(--muted)}
 .combo{position:relative;margin-top:.35rem}
 .combo input{margin-top:0;padding-right:2.2rem}
@@ -1063,6 +1086,29 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     </form>
   </div>
 </dialog>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Aplikasi Terdaftar</div>
+    <div class="stat-value">{{.AppsTotal}}</div>
+    <div class="stat-sub">Total client SSO terdaftar</div>
+  </div>
+  <div class="stat-card ok">
+    <div class="stat-label">Aktif</div>
+    <div class="stat-value">{{.AppsActive}}</div>
+    <div class="stat-sub">Siap digunakan di portal</div>
+  </div>
+  <div class="stat-card danger">
+    <div class="stat-label">Nonaktif</div>
+    <div class="stat-value">{{.AppsInactive}}</div>
+    <div class="stat-sub">Akses sedang dimatikan</div>
+  </div>
+  <div class="stat-card warn">
+    <div class="stat-label">Akses Private</div>
+    <div class="stat-value">{{.AppsPrivate}}</div>
+    <div class="stat-sub">Mode khusus undangan (Restricted)</div>
+  </div>
+</div>
 
 <section class="panel-box">
   <h2 style="margin-bottom:1rem">Daftar Aplikasi Terdaftar ({{len .Apps}})</h2>
