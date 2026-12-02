@@ -479,7 +479,7 @@ func (h *BrowserSSOHandler) AdminSSOSavePegawai(c *fiber.Ctx) error {
 	userID := strings.TrimSpace(c.FormValue("app_user_id"))
 	fullName := strings.TrimSpace(c.FormValue("full_name"))
 	jabatan := strings.TrimSpace(c.FormValue("jabatan"))
-	golongan := strings.TrimSpace(c.FormValue("golongan"))
+	golongan := normalizeGolongan(c.FormValue("golongan"))
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	nip := strings.TrimSpace(c.FormValue("nip"))
 	nik := strings.TrimSpace(c.FormValue("nik"))
@@ -885,6 +885,25 @@ main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
 @media(max-width:860px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:static;min-height:auto}.side-sep{margin:.85rem 0 .65rem;padding-top:0}}
 `
 
+func normalizeGolongan(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	// Normalize legacy hyphen format like "III-a" or "iii/A" -> "III/a".
+	if idx := strings.IndexAny(s, "-/"); idx > 0 && idx < len(s)-1 {
+		prefix := strings.ToUpper(strings.TrimSpace(s[:idx]))
+		suffix := strings.ToLower(strings.TrimSpace(s[idx+1:]))
+		switch prefix {
+		case "I", "II", "III", "IV":
+			if len(suffix) == 1 && suffix[0] >= 'a' && suffix[0] <= 'e' {
+				return prefix + "/" + suffix
+			}
+		}
+	}
+	return s
+}
+
 func safeLogoSrc(raw string) template.URL {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -905,7 +924,8 @@ func safeLogoSrc(raw string) template.URL {
 }
 
 var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.FuncMap{
-	"safeLogoSrc": safeLogoSrc,
+	"safeLogoSrc":       safeLogoSrc,
+	"normalizeGolongan": normalizeGolongan,
 }).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Pusat SSO - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + ssoAdminStyles + `</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><span class="user-chip"><span class="avatar" aria-hidden="true">A</span>{{.AdminName}}</span><a class="button secondary sm" href="/logout?portal=1&immediate=1">Keluar</a></div></div></header><main>
 <div class="admin-shell">
   <aside class="admin-sidebar" aria-label="Menu Admin SSO">
@@ -1145,7 +1165,45 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         <div><label>NIP</label><input name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div>
         <div><label>NIK</label><input name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div>
         <div><label>Jabatan</label><input name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div>
-        <div><label>Golongan</label><input name="golongan" value="{{.Golongan}}" placeholder="mis. III/c, IV/a, IX"></div>
+        {{$gol := normalizeGolongan .Golongan}}
+        <div><label>Golongan</label><select name="golongan">
+          <option value="">-- Pilih Golongan --</option>
+          <option value="I/a" {{if eq $gol "I/a"}}selected{{end}}>I/a — Juru Muda</option>
+          <option value="I/b" {{if eq $gol "I/b"}}selected{{end}}>I/b — Juru Muda Tingkat I</option>
+          <option value="I/c" {{if eq $gol "I/c"}}selected{{end}}>I/c — Juru</option>
+          <option value="I/d" {{if eq $gol "I/d"}}selected{{end}}>I/d — Juru Tingkat I</option>
+          <option value="II/a" {{if eq $gol "II/a"}}selected{{end}}>II/a — Pengatur Muda</option>
+          <option value="II/b" {{if eq $gol "II/b"}}selected{{end}}>II/b — Pengatur Muda Tingkat I</option>
+          <option value="II/c" {{if eq $gol "II/c"}}selected{{end}}>II/c — Pengatur</option>
+          <option value="II/d" {{if eq $gol "II/d"}}selected{{end}}>II/d — Pengatur Tingkat I</option>
+          <option value="III/a" {{if eq $gol "III/a"}}selected{{end}}>III/a — Penata Muda</option>
+          <option value="III/b" {{if eq $gol "III/b"}}selected{{end}}>III/b — Penata Muda Tingkat I</option>
+          <option value="III/c" {{if eq $gol "III/c"}}selected{{end}}>III/c — Penata</option>
+          <option value="III/d" {{if eq $gol "III/d"}}selected{{end}}>III/d — Penata Tingkat I</option>
+          <option value="IV/a" {{if eq $gol "IV/a"}}selected{{end}}>IV/a — Pembina</option>
+          <option value="IV/b" {{if eq $gol "IV/b"}}selected{{end}}>IV/b — Pembina Tingkat I</option>
+          <option value="IV/c" {{if eq $gol "IV/c"}}selected{{end}}>IV/c — Pembina Utama Muda</option>
+          <option value="IV/d" {{if eq $gol "IV/d"}}selected{{end}}>IV/d — Pembina Utama Madya</option>
+          <option value="IV/e" {{if eq $gol "IV/e"}}selected{{end}}>IV/e — Pembina Utama</option>
+          <option value="PPPK I" {{if eq $gol "PPPK I"}}selected{{end}}>PPPK Golongan I</option>
+          <option value="PPPK II" {{if eq $gol "PPPK II"}}selected{{end}}>PPPK Golongan II</option>
+          <option value="PPPK III" {{if eq $gol "PPPK III"}}selected{{end}}>PPPK Golongan III</option>
+          <option value="PPPK IV" {{if eq $gol "PPPK IV"}}selected{{end}}>PPPK Golongan IV</option>
+          <option value="PPPK V" {{if eq $gol "PPPK V"}}selected{{end}}>PPPK Golongan V</option>
+          <option value="PPPK VI" {{if eq $gol "PPPK VI"}}selected{{end}}>PPPK Golongan VI</option>
+          <option value="PPPK VII" {{if eq $gol "PPPK VII"}}selected{{end}}>PPPK Golongan VII</option>
+          <option value="PPPK VIII" {{if eq $gol "PPPK VIII"}}selected{{end}}>PPPK Golongan VIII</option>
+          <option value="PPPK IX" {{if eq $gol "PPPK IX"}}selected{{end}}>PPPK Golongan IX</option>
+          <option value="PPPK X" {{if eq $gol "PPPK X"}}selected{{end}}>PPPK Golongan X</option>
+          <option value="PPPK XI" {{if eq $gol "PPPK XI"}}selected{{end}}>PPPK Golongan XI</option>
+          <option value="PPPK XII" {{if eq $gol "PPPK XII"}}selected{{end}}>PPPK Golongan XII</option>
+          <option value="PPPK XIII" {{if eq $gol "PPPK XIII"}}selected{{end}}>PPPK Golongan XIII</option>
+          <option value="PPPK XIV" {{if eq $gol "PPPK XIV"}}selected{{end}}>PPPK Golongan XIV</option>
+          <option value="PPPK XV" {{if eq $gol "PPPK XV"}}selected{{end}}>PPPK Golongan XV</option>
+          <option value="PPPK XVI" {{if eq $gol "PPPK XVI"}}selected{{end}}>PPPK Golongan XVI</option>
+          <option value="PPPK XVII" {{if eq $gol "PPPK XVII"}}selected{{end}}>PPPK Golongan XVII</option>
+          <option value="Non-ASN" {{if eq $gol "Non-ASN"}}selected{{end}}>Non-ASN / Kontrak</option>
+        </select></div>
         <div><label>No. HP</label><input name="phone" value="{{.Phone}}" placeholder="0812... / 62812..."></div>
         <div class="full"><label>Alamat</label><textarea name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div>
         <div class="full" style="display:flex;gap:.5rem;justify-content:flex-end">
