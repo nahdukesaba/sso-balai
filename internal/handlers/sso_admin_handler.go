@@ -450,6 +450,52 @@ func (h *BrowserSSOHandler) AdminSSOUpdateUser(c *fiber.Ctx) error {
 	return c.Redirect("/admin/sso?tab=users&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&msg="+url.QueryEscape("Data user "+user.Email+" berhasil diperbarui."), fiber.StatusSeeOther)
 }
 
+func (h *BrowserSSOHandler) AdminSSOSavePegawai(c *fiber.Ctx) error {
+	_, _, ok := h.requireSSOAdmin(c)
+	if !ok {
+		return nil
+	}
+	if !verifyAdminCSRF(c) {
+		return c.Redirect("/admin/sso?tab=pegawai&err="+url.QueryEscape("Sesi form kedaluwarsa, silakan coba lagi."), fiber.StatusSeeOther)
+	}
+	userID := strings.TrimSpace(c.FormValue("app_user_id"))
+	fullName := strings.TrimSpace(c.FormValue("full_name"))
+	jabatan := strings.TrimSpace(c.FormValue("jabatan"))
+	golongan := strings.TrimSpace(c.FormValue("golongan"))
+	phone := strings.TrimSpace(c.FormValue("phone"))
+	nip := strings.TrimSpace(c.FormValue("nip"))
+	nik := strings.TrimSpace(c.FormValue("nik"))
+	alamat := strings.TrimSpace(c.FormValue("alamat"))
+	gelarDepan := strings.TrimSpace(c.FormValue("gelar_depan"))
+	gelarBelakang := strings.TrimSpace(c.FormValue("gelar_belakang"))
+	search := strings.TrimSpace(c.FormValue("q"))
+	filter := strings.TrimSpace(c.FormValue("filter"))
+
+	if userID == "" || fullName == "" {
+		return c.Redirect("/admin/sso?tab=pegawai&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&err="+url.QueryEscape("ID pegawai dan Nama Lengkap wajib diisi."), fiber.StatusSeeOther)
+	}
+	user, err := h.adminRepo.GetUserByID(c.UserContext(), userID)
+	if err != nil || user == nil {
+		return c.Redirect("/admin/sso?tab=pegawai&err="+url.QueryEscape("Data pengguna tidak ditemukan."), fiber.StatusSeeOther)
+	}
+	if err := h.adminRepo.UpsertPegawaiDetail(
+		c.UserContext(),
+		userID,
+		fullName,
+		jabatan,
+		golongan,
+		phone,
+		nip,
+		nik,
+		alamat,
+		gelarDepan,
+		gelarBelakang,
+	); err != nil {
+		return c.Redirect("/admin/sso?tab=pegawai&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&err="+url.QueryEscape("Gagal menyimpan data pegawai: "+err.Error()), fiber.StatusSeeOther)
+	}
+	return c.Redirect("/admin/sso?tab=pegawai&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&msg="+url.QueryEscape("Data pegawai "+fullName+" berhasil diperbarui."), fiber.StatusSeeOther)
+}
+
 func (h *BrowserSSOHandler) AdminSSODeleteUser(c *fiber.Ctx) error {
 	currentUserID, _, ok := h.requireSSOAdmin(c)
 	if !ok {
@@ -676,6 +722,8 @@ func normalizeAdminTab(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "users":
 		return "users"
+	case "pegawai":
+		return "pegawai"
 	case "docs", "documentation":
 		return "docs"
 	default:
@@ -815,6 +863,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     <nav class="side-nav">
       <a class="side-link {{if eq .Tab "apps"}}active{{end}}" href="/admin/sso?tab=apps"><span>Aplikasi &amp; Client SSO</span><span class="side-badge">{{len .Apps}}</span></a>
       <a class="side-link {{if eq .Tab "users"}}active{{end}}" href="/admin/sso?tab=users"><span>Pengguna &amp; Role Admin</span></a>
+      <a class="side-link {{if eq .Tab "pegawai"}}active{{end}}" href="/admin/sso?tab=pegawai"><span>Master Data Pegawai</span></a>
       <a class="side-link {{if eq .Tab "docs"}}active{{end}}" href="/admin/sso?tab=docs"><span>Documentation</span></a>
     </nav>
     <div class="side-sep"></div>
@@ -828,6 +877,9 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         {{if eq .Tab "apps"}}
         <h1>Aplikasi &amp; Client SSO</h1>
         <p class="lead">Kelola daftar website terhubung dan konfigurasi OAuth/SSO tanpa restart server.</p>
+        {{else if eq .Tab "pegawai"}}
+        <h1>Master Data Pegawai</h1>
+        <p class="lead">Kelola biodata kepegawaian terpusat (Nama Lengkap, NIP, NIK, Jabatan, Golongan, No. HP, Gelar, Alamat).</p>
         {{else if eq .Tab "docs"}}
         <h1>Documentation</h1>
         <p class="lead">Panduan lengkap integrasi SSO &amp; Universal App Launcher — siap di-download sebagai <code>.md</code> untuk diberikan ke AI Assistant atau developer.</p>
@@ -941,6 +993,102 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       </tbody>
     </table>
   </div>
+</section>
+{{else if eq .Tab "pegawai"}}
+<section class="panel-box">
+  <form method="get" action="/admin/sso" class="search-bar" id="pegawai-search-form">
+    <input type="hidden" name="tab" value="pegawai">
+    <input name="q" value="{{.Search}}" placeholder="Cari nama, NIP, NIK, jabatan, golongan..." autocomplete="off">
+    <select name="filter">
+      <option value="active" {{if eq .Filter "active"}}selected{{end}}>Aktif</option>
+      <option value="deleted" {{if eq .Filter "deleted"}}selected{{end}}>Nonaktif / Terhapus</option>
+      <option value="all" {{if eq .Filter "all"}}selected{{end}}>Semua</option>
+    </select>
+    <button class="button sm" type="submit">Cari</button>
+    {{if .Search}}<a class="button secondary sm" href="/admin/sso?tab=pegawai">Reset</a>{{end}}
+  </form>
+  <div class="table-wrap">
+    <table class="users-table">
+      <thead>
+        <tr>
+          <th>Nama Pegawai</th>
+          <th>NIP / NIK</th>
+          <th>Jabatan &amp; Golongan</th>
+          <th>Kontak</th>
+          <th>Status Data</th>
+          <th style="text-align:right">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Users}}
+        {{$uid := .ID}}
+        <tr>
+          <td>
+            <strong>{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}</strong>
+            <div class="muted" style="font-size:.78rem">{{.Email}}</div>
+            {{if .Alamat}}<div class="muted" style="font-size:.75rem">{{.Alamat}}</div>{{end}}
+          </td>
+          <td>
+            <div>NIP: {{if .NIP}}{{.NIP}}{{else}}<span class="muted">-</span>{{end}}</div>
+            <div class="muted" style="font-size:.78rem">NIK: {{if .NIK}}{{.NIK}}{{else}}-{{end}}</div>
+          </td>
+          <td>
+            <div>{{if .Jabatan}}{{.Jabatan}}{{else}}<span class="muted">-</span>{{end}}</div>
+            <div class="muted" style="font-size:.78rem">Gol: {{if .Golongan}}{{.Golongan}}{{else}}-{{end}}</div>
+          </td>
+          <td>{{if .Phone}}{{.Phone}}{{else}}<span class="muted">-</span>{{end}}</td>
+          <td>
+            {{if and .FullName .Phone .Golongan (or .NIP .NIK)}}
+              <span class="pill approved">Lengkap</span>
+            {{else}}
+              <span class="pill pending">Belum Lengkap</span>
+            {{end}}
+          </td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="button secondary sm" data-open-modal="modal-pegawai-{{$uid}}">Edit Pegawai</button>
+            </div>
+          </td>
+        </tr>
+        {{else}}
+        <tr><td colspan="6" class="muted">Tidak ada data pegawai yang cocok.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{range .Users}}
+  {{$uid := .ID}}
+  <dialog id="modal-pegawai-{{$uid}}" class="sso-modal sso-modal-lg" aria-labelledby="modal-pegawai-title-{{$uid}}">
+    <div class="modal-head">
+      <div>
+        <h3 id="modal-pegawai-title-{{$uid}}">Edit Data Pegawai — {{.FullName}}</h3>
+        <div class="muted" style="font-size:.78rem">{{.Email}}</div>
+      </div>
+      <button type="button" class="modal-close" data-close-modal="modal-pegawai-{{$uid}}" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="post" action="/admin/sso/pegawai/save" class="form-grid">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="app_user_id" value="{{$uid}}">
+        <input type="hidden" name="q" value="{{$.Search}}">
+        <input type="hidden" name="filter" value="{{$.Filter}}">
+        <div class="full"><label>Nama Lengkap</label><input name="full_name" value="{{.FullName}}" required></div>
+        <div><label>Gelar Depan</label><input name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div>
+        <div><label>Gelar Belakang</label><input name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div>
+        <div><label>NIP</label><input name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div>
+        <div><label>NIK</label><input name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div>
+        <div><label>Jabatan</label><input name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div>
+        <div><label>Golongan</label><input name="golongan" value="{{.Golongan}}" placeholder="mis. III/c, IV/a, IX"></div>
+        <div><label>No. HP</label><input name="phone" value="{{.Phone}}" placeholder="0812... / 62812..."></div>
+        <div class="full"><label>Alamat</label><textarea name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div>
+        <div class="full" style="display:flex;gap:.5rem;justify-content:flex-end">
+          <button type="button" class="button secondary sm" data-close-modal="modal-pegawai-{{$uid}}">Batal</button>
+          <button class="button sm" type="submit">Simpan Data Pegawai</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  {{end}}
 </section>
 {{else if eq .Tab "docs"}}
 <section class="panel-box">

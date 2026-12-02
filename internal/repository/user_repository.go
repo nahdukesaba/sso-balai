@@ -33,6 +33,24 @@ const userColumns = `
 	deleted_at
 `
 
+const userJoinedColumns = `
+	u.id,
+	u.auth_user_id,
+	u.email,
+	COALESCE(NULLIF(p.full_name, ''), u.full_name),
+	COALESCE(NULLIF(p.phone, ''), u.phone),
+	u.created_at,
+	u.updated_at,
+	u.deleted_at
+`
+
+const userJoinedFrom = `
+	FROM public.app_users u
+	LEFT JOIN public.app_pegawai p
+	  ON p.app_user_id = u.id
+	 AND p.deleted_at IS NULL
+`
+
 func scanUser(row pgx.Row) (*models.AppUser, error) {
 	var user models.AppUser
 
@@ -60,10 +78,9 @@ func (r *UserRepository) GetByAuthUserID(
 	row := r.pool.QueryRow(
 		ctx,
 		`
-		SELECT `+userColumns+`
-		FROM public.app_users
-		WHERE auth_user_id = $1
-		  AND deleted_at IS NULL
+		SELECT `+userJoinedColumns+userJoinedFrom+`
+		WHERE u.auth_user_id = $1
+		  AND u.deleted_at IS NULL
 		LIMIT 1
 		`,
 		authUserID,
@@ -130,10 +147,9 @@ func (r *UserRepository) GetByID(
 	row := r.pool.QueryRow(
 		ctx,
 		`
-		SELECT `+userColumns+`
-		FROM public.app_users
-		WHERE id = $1
-		  AND deleted_at IS NULL
+		SELECT `+userJoinedColumns+userJoinedFrom+`
+		WHERE u.id = $1
+		  AND u.deleted_at IS NULL
 		`,
 		id,
 	)
@@ -157,9 +173,8 @@ func (r *UserRepository) GetByEmailIncludingDeleted(
 	row := r.pool.QueryRow(
 		ctx,
 		`
-		SELECT `+userColumns+`
-		FROM public.app_users
-		WHERE LOWER(email) = LOWER($1)
+		SELECT `+userJoinedColumns+userJoinedFrom+`
+		WHERE LOWER(u.email) = LOWER($1)
 		LIMIT 1
 		`,
 		email,
@@ -187,9 +202,8 @@ func (r *UserRepository) GetByIDIncludingDeleted(
 	row := r.pool.QueryRow(
 		ctx,
 		`
-		SELECT `+userColumns+`
-		FROM public.app_users
-		WHERE id = $1
+		SELECT `+userJoinedColumns+userJoinedFrom+`
+		WHERE u.id = $1
 		LIMIT 1
 		`,
 		id,

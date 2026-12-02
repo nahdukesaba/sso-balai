@@ -412,15 +412,18 @@ func (h *BrowserSSOHandler) Exchange(c *fiber.Ctx) error {
 		role = strings.ToLower(strings.TrimSpace(result.Application.Role))
 	}
 	return c.JSON(fiber.Map{
-		"accessToken":  result.Session.AccessToken,
-		"refreshToken": result.Session.RefreshToken,
-		"tokenType":    result.Session.TokenType,
-		"expiresIn":    result.Session.ExpiresIn,
-		"expiresAt":    result.Session.ExpiresAt,
-		"sid":          result.SSOSessionID,
-		"role":         role,
-		"user":         result.Identity.User,
-		"applications": apps,
+		"accessToken":     result.Session.AccessToken,
+		"refreshToken":    result.Session.RefreshToken,
+		"tokenType":       result.Session.TokenType,
+		"expiresIn":       result.Session.ExpiresIn,
+		"expiresAt":       result.Session.ExpiresAt,
+		"sid":             result.SSOSessionID,
+		"role":            role,
+		"user":            result.Identity.User,
+		"pegawai":         result.Identity.Pegawai,
+		"profileComplete": result.Identity.Pegawai.IsProfileComplete(),
+		"missingFields":   result.Identity.Pegawai.MissingProfileFields(),
+		"applications":    apps,
 	})
 }
 
@@ -441,9 +444,12 @@ func (h *BrowserSSOHandler) Session(c *fiber.Ctx) error {
 		apps = h.portalService.UserApplications(c.UserContext(), identity.User.ID)
 	}
 	return c.JSON(fiber.Map{
-		"authenticated": true,
-		"user":          identity.User,
-		"applications":  apps,
+		"authenticated":   true,
+		"user":            identity.User,
+		"pegawai":         identity.Pegawai,
+		"profileComplete": identity.Pegawai.IsProfileComplete(),
+		"missingFields":   identity.Pegawai.MissingProfileFields(),
+		"applications":    apps,
 	})
 }
 

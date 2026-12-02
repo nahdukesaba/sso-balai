@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/postgres"
@@ -63,8 +64,21 @@ func main() {
 	case "version":
 		showVersion(m)
 
+	case "force":
+		if len(os.Args) < 3 {
+			log.Fatal("usage: go run ./cmd/migrate force <version>")
+		}
+		v, err := strconv.Atoi(os.Args[2])
+		if err != nil {
+			log.Fatalf("invalid version %q: %v", os.Args[2], err)
+		}
+		if err := m.Force(v); err != nil {
+			log.Fatalf("migration force failed: %v", err)
+		}
+		log.Printf("migration forced to version %d", v)
+
 	default:
-		log.Fatalf("unknown command %q; use up, down, or version", os.Args[1])
+		log.Fatalf("unknown command %q; use up, down, version, or force", os.Args[1])
 	}
 }
 

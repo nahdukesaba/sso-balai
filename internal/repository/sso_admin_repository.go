@@ -35,15 +35,22 @@ type SSOAdminUserMembership struct {
 }
 
 type SSOAdminUser struct {
-	ID          string
-	Email       string
-	FullName    string
-	Jabatan     string
-	Phone       string
-	AuthUserID  string
-	IsSSOAdmin  bool
-	IsDeleted   bool
-	Memberships []SSOAdminUserMembership
+	ID            string
+	PegawaiID     string
+	Email         string
+	FullName      string
+	Jabatan       string
+	Golongan      string
+	NIP           string
+	NIK           string
+	Alamat        string
+	GelarDepan    string
+	GelarBelakang string
+	Phone         string
+	AuthUserID    string
+	IsSSOAdmin    bool
+	IsDeleted     bool
+	Memberships   []SSOAdminUserMembership
 }
 
 type SSOAdminRepository struct {
@@ -273,21 +280,46 @@ func (r *SSOAdminRepository) UpsertApplication(ctx context.Context, app SSOAdmin
 
 func (r *SSOAdminRepository) ListUsers(ctx context.Context, search string, filter string) ([]SSOAdminUser, error) {
 	q := "%" + strings.ToLower(strings.TrimSpace(search)) + "%"
-	whereDeleted := "deleted_at IS NULL"
+	whereDeleted := "u.deleted_at IS NULL"
 	switch strings.ToLower(strings.TrimSpace(filter)) {
 	case "deleted":
-		whereDeleted = "deleted_at IS NOT NULL"
+		whereDeleted = "u.deleted_at IS NOT NULL"
 	case "all":
 		whereDeleted = "true"
 	}
 
 	rows, err := r.pool.Query(
 		ctx,
-		`SELECT id::text, email, full_name, COALESCE(jabatan, ''), COALESCE(phone, ''), COALESCE(auth_user_id::text, ''), COALESCE(is_sso_admin, false), (deleted_at IS NOT NULL)
-		 FROM public.app_users
+		`SELECT
+			u.id::text,
+			COALESCE(p.id::text, ''),
+			u.email,
+			COALESCE(NULLIF(p.full_name, ''), u.full_name, ''),
+			COALESCE(NULLIF(p.jabatan, ''), u.jabatan, ''),
+			COALESCE(p.golongan, ''),
+			COALESCE(p.nip, ''),
+			COALESCE(p.nik, ''),
+			COALESCE(p.alamat, ''),
+			COALESCE(p.gelar_depan, ''),
+			COALESCE(p.gelar_belakang, ''),
+			COALESCE(NULLIF(p.phone, ''), u.phone, ''),
+			COALESCE(u.auth_user_id::text, ''),
+			COALESCE(u.is_sso_admin, false),
+			(u.deleted_at IS NOT NULL)
+		 FROM public.app_users u
+		 LEFT JOIN public.app_pegawai p
+			ON p.app_user_id = u.id
 		 WHERE `+whereDeleted+`
-		   AND ($1 = '%%' OR lower(email) LIKE $1 OR lower(full_name) LIKE $1 OR lower(COALESCE(jabatan, '')) LIKE $1)
-		 ORDER BY (deleted_at IS NOT NULL) ASC, is_sso_admin DESC, full_name ASC, email ASC
+		   AND (
+			$1 = '%%'
+			OR lower(u.email) LIKE $1
+			OR lower(COALESCE(NULLIF(p.full_name, ''), u.full_name, '')) LIKE $1
+			OR lower(COALESCE(NULLIF(p.jabatan, ''), u.jabatan, '')) LIKE $1
+			OR lower(COALESCE(p.golongan, '')) LIKE $1
+			OR lower(COALESCE(p.nip, '')) LIKE $1
+			OR lower(COALESCE(p.nik, '')) LIKE $1
+		   )
+		 ORDER BY (u.deleted_at IS NOT NULL) ASC, u.is_sso_admin DESC, COALESCE(NULLIF(p.full_name, ''), u.full_name, '') ASC, u.email ASC
 		 LIMIT 200`,
 		q,
 	)
@@ -300,7 +332,23 @@ func (r *SSOAdminRepository) ListUsers(ctx context.Context, search string, filte
 	userIndex := make(map[string]int)
 	for rows.Next() {
 		var u SSOAdminUser
-		if err := rows.Scan(&u.ID, &u.Email, &u.FullName, &u.Jabatan, &u.Phone, &u.AuthUserID, &u.IsSSOAdmin, &u.IsDeleted); err != nil {
+		if err := rows.Scan(
+			&u.ID,
+			&u.PegawaiID,
+			&u.Email,
+			&u.FullName,
+			&u.Jabatan,
+			&u.Golongan,
+			&u.NIP,
+			&u.NIK,
+			&u.Alamat,
+			&u.GelarDepan,
+			&u.GelarBelakang,
+			&u.Phone,
+			&u.AuthUserID,
+			&u.IsSSOAdmin,
+			&u.IsDeleted,
+		); err != nil {
 			return nil, err
 		}
 		userIndex[u.ID] = len(users)
@@ -427,11 +475,44 @@ func (r *SSOAdminRepository) GetUserByID(ctx context.Context, appUserID string) 
 	var u SSOAdminUser
 	err := r.pool.QueryRow(
 		ctx,
-		`SELECT id::text, email, full_name, COALESCE(jabatan, ''), COALESCE(phone, ''), COALESCE(auth_user_id::text, ''), COALESCE(is_sso_admin, false), (deleted_at IS NOT NULL)
-		 FROM public.app_users
-		 WHERE id = $1::uuid`,
+		`SELECT
+			u.id::text,
+			COALESCE(p.id::text, ''),
+			u.email,
+			COALESCE(NULLIF(p.full_name, ''), u.full_name, ''),
+			COALESCE(NULLIF(p.jabatan, ''), u.jabatan, ''),
+			COALESCE(p.golongan, ''),
+			COALESCE(p.nip, ''),
+			COALESCE(p.nik, ''),
+			COALESCE(p.alamat, ''),
+			COALESCE(p.gelar_depan, ''),
+			COALESCE(p.gelar_belakang, ''),
+			COALESCE(NULLIF(p.phone, ''), u.phone, ''),
+			COALESCE(u.auth_user_id::text, ''),
+			COALESCE(u.is_sso_admin, false),
+			(u.deleted_at IS NOT NULL)
+		 FROM public.app_users u
+		 LEFT JOIN public.app_pegawai p
+			ON p.app_user_id = u.id
+		 WHERE u.id = $1::uuid`,
 		strings.TrimSpace(appUserID),
-	).Scan(&u.ID, &u.Email, &u.FullName, &u.Jabatan, &u.Phone, &u.AuthUserID, &u.IsSSOAdmin, &u.IsDeleted)
+	).Scan(
+		&u.ID,
+		&u.PegawaiID,
+		&u.Email,
+		&u.FullName,
+		&u.Jabatan,
+		&u.Golongan,
+		&u.NIP,
+		&u.NIK,
+		&u.Alamat,
+		&u.GelarDepan,
+		&u.GelarBelakang,
+		&u.Phone,
+		&u.AuthUserID,
+		&u.IsSSOAdmin,
+		&u.IsDeleted,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -442,12 +523,45 @@ func (r *SSOAdminRepository) GetUserByEmail(ctx context.Context, email string) (
 	var u SSOAdminUser
 	err := r.pool.QueryRow(
 		ctx,
-		`SELECT id::text, email, full_name, COALESCE(jabatan, ''), COALESCE(phone, ''), COALESCE(auth_user_id::text, ''), COALESCE(is_sso_admin, false), (deleted_at IS NOT NULL)
-		 FROM public.app_users
-		 WHERE lower(email) = $1
+		`SELECT
+			u.id::text,
+			COALESCE(p.id::text, ''),
+			u.email,
+			COALESCE(NULLIF(p.full_name, ''), u.full_name, ''),
+			COALESCE(NULLIF(p.jabatan, ''), u.jabatan, ''),
+			COALESCE(p.golongan, ''),
+			COALESCE(p.nip, ''),
+			COALESCE(p.nik, ''),
+			COALESCE(p.alamat, ''),
+			COALESCE(p.gelar_depan, ''),
+			COALESCE(p.gelar_belakang, ''),
+			COALESCE(NULLIF(p.phone, ''), u.phone, ''),
+			COALESCE(u.auth_user_id::text, ''),
+			COALESCE(u.is_sso_admin, false),
+			(u.deleted_at IS NOT NULL)
+		 FROM public.app_users u
+		 LEFT JOIN public.app_pegawai p
+			ON p.app_user_id = u.id
+		 WHERE lower(u.email) = $1
 		 LIMIT 1`,
 		strings.ToLower(strings.TrimSpace(email)),
-	).Scan(&u.ID, &u.Email, &u.FullName, &u.Jabatan, &u.Phone, &u.AuthUserID, &u.IsSSOAdmin, &u.IsDeleted)
+	).Scan(
+		&u.ID,
+		&u.PegawaiID,
+		&u.Email,
+		&u.FullName,
+		&u.Jabatan,
+		&u.Golongan,
+		&u.NIP,
+		&u.NIK,
+		&u.Alamat,
+		&u.GelarDepan,
+		&u.GelarBelakang,
+		&u.Phone,
+		&u.AuthUserID,
+		&u.IsSSOAdmin,
+		&u.IsDeleted,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -507,22 +621,80 @@ func (r *SSOAdminRepository) UpdateUserProfile(
 	jabatan string,
 	phone string,
 ) error {
+	cleanID := strings.TrimSpace(appUserID)
+	cleanName := strings.TrimSpace(fullName)
+	cleanJabatan := strings.TrimSpace(jabatan)
+	cleanPhone := strings.TrimSpace(phone)
+
 	_, err := r.pool.Exec(
 		ctx,
-		`UPDATE public.app_users
-		 SET full_name = $2,
-		     jabatan = $3,
-		     phone = NULLIF($4, '')
-		 WHERE id = $1::uuid AND deleted_at IS NULL`,
-		strings.TrimSpace(appUserID),
-		strings.TrimSpace(fullName),
-		strings.TrimSpace(jabatan),
-		strings.TrimSpace(phone),
+		`INSERT INTO public.app_pegawai (app_user_id, full_name, jabatan, phone)
+		 VALUES ($1::uuid, $2, $3, NULLIF($4, ''))
+		 ON CONFLICT (app_user_id) DO UPDATE
+		 SET full_name = EXCLUDED.full_name,
+		     jabatan = EXCLUDED.jabatan,
+		     phone = EXCLUDED.phone,
+		     deleted_at = NULL,
+		     updated_at = now()`,
+		cleanID,
+		cleanName,
+		cleanJabatan,
+		cleanPhone,
 	)
 	return err
 }
 
-// BackfillUserMissingFields fills empty full_name, jabatan, or phone on an existing user
+// UpsertPegawaiDetail updates or creates full pegawai master data for a given app_user_id.
+func (r *SSOAdminRepository) UpsertPegawaiDetail(
+	ctx context.Context,
+	appUserID string,
+	fullName string,
+	jabatan string,
+	golongan string,
+	phone string,
+	nip string,
+	nik string,
+	alamat string,
+	gelarDepan string,
+	gelarBelakang string,
+) error {
+	_, err := r.pool.Exec(
+		ctx,
+		`INSERT INTO public.app_pegawai (
+			app_user_id, full_name, jabatan, golongan, phone,
+			nip, nik, alamat, gelar_depan, gelar_belakang
+		)
+		VALUES (
+			$1::uuid, $2, $3, $4, NULLIF($5, ''),
+			NULLIF($6, ''), NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, '')
+		)
+		ON CONFLICT (app_user_id) DO UPDATE
+		SET full_name = CASE WHEN EXCLUDED.full_name <> '' THEN EXCLUDED.full_name ELSE public.app_pegawai.full_name END,
+		    jabatan = EXCLUDED.jabatan,
+		    golongan = EXCLUDED.golongan,
+		    phone = EXCLUDED.phone,
+		    nip = EXCLUDED.nip,
+		    nik = EXCLUDED.nik,
+		    alamat = EXCLUDED.alamat,
+		    gelar_depan = EXCLUDED.gelar_depan,
+		    gelar_belakang = EXCLUDED.gelar_belakang,
+		    deleted_at = NULL,
+		    updated_at = now()`,
+		strings.TrimSpace(appUserID),
+		strings.TrimSpace(fullName),
+		strings.TrimSpace(jabatan),
+		strings.TrimSpace(golongan),
+		strings.TrimSpace(phone),
+		strings.TrimSpace(nip),
+		strings.TrimSpace(nik),
+		strings.TrimSpace(alamat),
+		strings.TrimSpace(gelarDepan),
+		strings.TrimSpace(gelarBelakang),
+	)
+	return err
+}
+
+// BackfillUserMissingFields fills empty full_name, jabatan, or phone on an existing pegawai
 // without overwriting fields that are already populated.
 func (r *SSOAdminRepository) BackfillUserMissingFields(
 	ctx context.Context,
@@ -540,16 +712,16 @@ func (r *SSOAdminRepository) BackfillUserMissingFields(
 
 	tag, err := r.pool.Exec(
 		ctx,
-		`UPDATE public.app_users
-		 SET full_name = CASE WHEN COALESCE(TRIM(full_name), '') = '' AND $2 <> '' THEN $2 ELSE full_name END,
-		     jabatan = CASE WHEN COALESCE(TRIM(jabatan), '') = '' AND $3 <> '' THEN $3 ELSE jabatan END,
-		     phone = CASE WHEN COALESCE(TRIM(phone), '') = '' AND $4 <> '' THEN $4 ELSE phone END
-		 WHERE id = $1::uuid
-		   AND (
-		     (COALESCE(TRIM(full_name), '') = '' AND $2 <> '') OR
-		     (COALESCE(TRIM(jabatan), '') = '' AND $3 <> '') OR
-		     (COALESCE(TRIM(phone), '') = '' AND $4 <> '')
-		   )`,
+		`INSERT INTO public.app_pegawai (app_user_id, full_name, jabatan, phone)
+		 VALUES ($1::uuid, $2, $3, NULLIF($4, ''))
+		 ON CONFLICT (app_user_id) DO UPDATE
+		 SET full_name = CASE WHEN COALESCE(TRIM(public.app_pegawai.full_name), '') = '' AND EXCLUDED.full_name <> '' THEN EXCLUDED.full_name ELSE public.app_pegawai.full_name END,
+		     jabatan = CASE WHEN COALESCE(TRIM(public.app_pegawai.jabatan), '') = '' AND EXCLUDED.jabatan <> '' THEN EXCLUDED.jabatan ELSE public.app_pegawai.jabatan END,
+		     phone = CASE WHEN COALESCE(TRIM(public.app_pegawai.phone), '') = '' AND COALESCE(EXCLUDED.phone, '') <> '' THEN EXCLUDED.phone ELSE public.app_pegawai.phone END,
+		     updated_at = now()
+		 WHERE (COALESCE(TRIM(public.app_pegawai.full_name), '') = '' AND $2 <> '')
+		    OR (COALESCE(TRIM(public.app_pegawai.jabatan), '') = '' AND $3 <> '')
+		    OR (COALESCE(TRIM(public.app_pegawai.phone), '') = '' AND $4 <> '')`,
 		strings.TrimSpace(appUserID),
 		cleanName,
 		cleanJabatan,

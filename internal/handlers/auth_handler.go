@@ -105,15 +105,20 @@ type klinikContextResponse struct {
 }
 
 type userResponse struct {
-	ID       string           `json:"id"`
-	Email    string           `json:"email"`
-	FullName string           `json:"fullName"`
-	Phone    *string          `json:"phone,omitempty"`
-	Pegawai  *pegawaiResponse `json:"pegawai,omitempty"`
+	ID              string           `json:"id"`
+	Email           string           `json:"email"`
+	FullName        string           `json:"fullName"`
+	Phone           *string          `json:"phone,omitempty"`
+	ProfileComplete bool             `json:"profileComplete"`
+	MissingFields   []string         `json:"missingFields,omitempty"`
+	Pegawai         *pegawaiResponse `json:"pegawai,omitempty"`
 }
 
 type pegawaiResponse struct {
 	NIP           *string `json:"nip,omitempty"`
+	NIK           *string `json:"nik,omitempty"`
+	Jabatan       string  `json:"jabatan,omitempty"`
+	Golongan      string  `json:"golongan,omitempty"`
 	Alamat        *string `json:"alamat,omitempty"`
 	GelarDepan    *string `json:"gelarDepan,omitempty"`
 	GelarBelakang *string `json:"gelarBelakang,omitempty"`
@@ -781,16 +786,28 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 }
 
 func buildUserResponse(identity *models.Identity) userResponse {
+	missing := identity.Pegawai.MissingProfileFields()
 	response := userResponse{
-		ID:       identity.User.ID,
-		Email:    identity.User.Email,
-		FullName: identity.User.FullName,
-		Phone:    identity.User.Phone,
+		ID:              identity.User.ID,
+		Email:           identity.User.Email,
+		FullName:        identity.User.FullName,
+		Phone:           identity.User.Phone,
+		ProfileComplete: len(missing) == 0,
+		MissingFields:   missing,
 	}
 
 	if identity.Pegawai != nil {
+		if response.FullName == "" && identity.Pegawai.FullName != "" {
+			response.FullName = identity.Pegawai.FullName
+		}
+		if response.Phone == nil && identity.Pegawai.Phone != nil {
+			response.Phone = identity.Pegawai.Phone
+		}
 		response.Pegawai = &pegawaiResponse{
 			NIP:           identity.Pegawai.NIP,
+			NIK:           identity.Pegawai.NIK,
+			Jabatan:       identity.Pegawai.Jabatan,
+			Golongan:      identity.Pegawai.Golongan,
 			Alamat:        identity.Pegawai.Alamat,
 			GelarDepan:    identity.Pegawai.GelarDepan,
 			GelarBelakang: identity.Pegawai.GelarBelakang,
