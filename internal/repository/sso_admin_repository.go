@@ -644,7 +644,32 @@ func (r *SSOAdminRepository) UpdateUserProfile(
 	return err
 }
 
-// UpsertPegawaiDetail updates or creates full pegawai master data for a given app_user_id.
+// UpdateBasicProfile updates self-service profile fields (full_name, phone, alamat)
+// without modifying employment fields (nip, nik, jabatan, golongan, gelar).
+func (r *SSOAdminRepository) UpdateBasicProfile(
+	ctx context.Context,
+	appUserID string,
+	fullName string,
+	phone string,
+	alamat string,
+) error {
+	_, err := r.pool.Exec(
+		ctx,
+		`INSERT INTO public.app_pegawai (app_user_id, full_name, phone, alamat)
+		 VALUES ($1::uuid, $2, NULLIF($3, ''), NULLIF($4, ''))
+		 ON CONFLICT (app_user_id) DO UPDATE
+		 SET full_name = EXCLUDED.full_name,
+		     phone = EXCLUDED.phone,
+		     alamat = EXCLUDED.alamat,
+		     deleted_at = NULL,
+		     updated_at = now()`,
+		strings.TrimSpace(appUserID),
+		strings.TrimSpace(fullName),
+		strings.TrimSpace(phone),
+		strings.TrimSpace(alamat),
+	)
+	return err
+}
 func (r *SSOAdminRepository) UpsertPegawaiDetail(
 	ctx context.Context,
 	appUserID string,

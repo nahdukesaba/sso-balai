@@ -26,6 +26,8 @@ func Register(
 		app.Post("/account/login", browserSSOHandler.PortalLoginSubmit)
 		app.Get("/lengkapi-data", browserSSOHandler.CompleteProfilePage)
 		app.Post("/lengkapi-data", browserSSOHandler.CompleteProfileSubmit)
+		app.Get("/profile", browserSSOHandler.EditProfilePage)
+		app.Post("/profile", browserSSOHandler.EditProfileSubmit)
 		app.Get("/authorize", browserSSOHandler.Authorize)
 		app.Get("/authorize/continue", browserSSOHandler.ContinueAuthorize)
 		app.Get("/login", browserSSOHandler.LoginPage)
