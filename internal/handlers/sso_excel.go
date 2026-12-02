@@ -24,7 +24,7 @@ type importedUserRow struct {
 }
 
 // buildUserImportTemplateXLSX generates a standards-compliant .xlsx workbook via excelize
-// with columns: email, nama_lengkap, nip, nik, jabatan, golongan, no_hp, gelar_depan, gelar_belakang, alamat.
+// with columns: email, nama_lengkap, nip, nik, no_hp, gelar_depan, gelar_belakang, alamat.
 func buildUserImportTemplateXLSX() ([]byte, error) {
 	const sheetName = "Template User SSO"
 
@@ -36,8 +36,8 @@ func buildUserImportTemplateXLSX() ([]byte, error) {
 	}
 
 	headers := []string{
-		"email", "nama_lengkap", "nip", "nik", "jabatan",
-		"golongan", "no_hp", "gelar_depan", "gelar_belakang", "alamat",
+		"email", "nama_lengkap", "nip", "nik",
+		"no_hp", "gelar_depan", "gelar_belakang", "alamat",
 	}
 	for idx, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(idx+1, 1)
@@ -50,17 +50,17 @@ func buildUserImportTemplateXLSX() ([]byte, error) {
 		Font: &excelize.Font{Bold: true},
 	})
 	if err == nil {
-		_ = f.SetCellStyle(sheetName, "A1", "J1", headerStyle)
+		_ = f.SetCellStyle(sheetName, "A1", "H1", headerStyle)
 	}
 
 	examples := [][]string{
 		{
 			"budi@bp3kpsumatera2.com", "Budi Santoso", "199001012020121001", "",
-			"Kepala Seksi Perencanaan", "III/c", "08123456789", "", "S.T., M.T.", "Medan",
+			"08123456789", "", "S.T., M.T.", "Medan",
 		},
 		{
 			"sari@bp3kpsumatera2.com", "Sari Dewi", "", "1271010101950001",
-			"Analis Kebijakan Ahli Pertama", "III/b", "", "", "S.Sos.", "",
+			"", "", "S.Sos.", "",
 		},
 	}
 	for rIdx, row := range examples {
@@ -75,10 +75,8 @@ func buildUserImportTemplateXLSX() ([]byte, error) {
 	_ = f.SetColWidth(sheetName, "A", "A", 30)
 	_ = f.SetColWidth(sheetName, "B", "B", 26)
 	_ = f.SetColWidth(sheetName, "C", "D", 22)
-	_ = f.SetColWidth(sheetName, "E", "E", 30)
-	_ = f.SetColWidth(sheetName, "F", "G", 16)
-	_ = f.SetColWidth(sheetName, "H", "I", 16)
-	_ = f.SetColWidth(sheetName, "J", "J", 28)
+	_ = f.SetColWidth(sheetName, "E", "G", 16)
+	_ = f.SetColWidth(sheetName, "H", "H", 28)
 
 	buf, err := f.WriteToBuffer()
 	if err != nil {

@@ -1239,7 +1239,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     <button type="button" class="modal-close" data-close-modal="modal-bulk-import" aria-label="Tutup">&times;</button>
   </div>
   <div class="modal-body">
-    <p class="muted" style="margin-bottom:.75rem">Kolom template: <code>email</code>, <code>nama_lengkap</code>, <code>nip</code>, <code>nik</code>, <code>jabatan</code>, <code>golongan</code>, <code>no_hp</code>, <code>gelar_depan</code>, <code>gelar_belakang</code>, <code>alamat</code> (tanpa kolom password — user baru otomatis memakai password default <strong>balaisumut</strong>). Jika email sudah ada di database, user <strong>tidak diduplikat</strong> dan password lama tidak diubah; data pegawai yang masih kosong akan otomatis dilengkapi.</p>
+    <p class="muted" style="margin-bottom:.75rem">Kolom template: <code>email</code>, <code>nama_lengkap</code>, <code>nip</code>, <code>nik</code>, <code>no_hp</code>, <code>gelar_depan</code>, <code>gelar_belakang</code>, <code>alamat</code> (tanpa kolom password — user baru otomatis memakai password default <strong>balaisumut</strong>). Jika email sudah ada di database, user <strong>tidak diduplikat</strong> dan password lama tidak diubah; data pegawai yang masih kosong akan otomatis dilengkapi.</p>
     <div style="margin-bottom:.9rem">
       <a href="/admin/sso/users/template.xlsx" class="button secondary sm">Download Template Excel (.xlsx)</a>
     </div>
