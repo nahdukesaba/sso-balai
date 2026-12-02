@@ -556,9 +556,7 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
   document.addEventListener('click', function(e){
     if (!combo.contains(e.target)) {
       list.classList.remove('open');
-      if (hidden.value) {
-        search.value = labelFor(hidden.value);
-      }
+      search.value = hidden.value ? labelFor(hidden.value) : '';
     }
   });
   var form = combo.closest('form');
@@ -714,11 +712,16 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
   render('');
 
   search.addEventListener('focus', function(){
-    render(search.value);
+    render('');
     list.classList.add('open');
   });
   search.addEventListener('input', function(){
-    hidden.value = formatTitle(search.value);
+    if (search.value.trim() === '') {
+      hidden.value = '';
+    } else if (hidden.value !== search.value.trim()) {
+      hidden.value = '';
+    }
+    search.setCustomValidity('');
     render(search.value);
     list.classList.add('open');
   });
@@ -729,19 +732,27 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
     var val = btn.getAttribute('data-val') || '';
     hidden.value = val;
     search.value = val;
+    search.setCustomValidity('');
     list.classList.remove('open');
   });
   document.addEventListener('click', function(e){
     if (!combo.contains(e.target)) {
       list.classList.remove('open');
-      if (search.value.trim()) {
-        var formatted = formatTitle(search.value);
-        hidden.value = formatted;
-        search.value = formatted;
-      } else {
-        hidden.value = '';
-      }
+      search.value = hidden.value || '';
     }
   });
+  var jForm = combo.closest('form');
+  if (jForm) {
+    jForm.addEventListener('submit', function(e){
+      if (search.value.trim() !== '' && hidden.value.trim() === '') {
+        e.preventDefault();
+        search.setCustomValidity('Klik salah satu jabatan atau klik "+ Tambahkan" di daftar.');
+        search.reportValidity();
+        list.classList.add('open');
+      } else {
+        search.setCustomValidity('');
+      }
+    });
+  }
 })();
 </script></body></html>`))
