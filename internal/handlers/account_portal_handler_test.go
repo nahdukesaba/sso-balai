@@ -519,6 +519,30 @@ func TestImmediateLogoutAndSessionEndpoint(t *testing.T) {
 	}
 }
 
+func TestBrowserSSOSessionCORS(t *testing.T) {
+	handler := newHandlerBrowserSSO(t, nil)
+	app := fiber.New()
+	app.Get("/api/v1/auth/sso/session", handler.Session)
+	app.Options("/api/v1/auth/sso/session", handler.Session)
+
+	request := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/sso/session", nil)
+	request.Header.Set("Origin", "http://silapet.test:8081")
+	response, err := app.Test(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("expected 204 preflight response, got %d", response.StatusCode)
+	}
+	if got := response.Header.Get("Access-Control-Allow-Origin"); got != "http://silapet.test:8081" {
+		t.Fatalf("unexpected allowed origin %q", got)
+	}
+	if response.Header.Get("Access-Control-Allow-Credentials") != "true" ||
+		!strings.Contains(response.Header.Get("Access-Control-Allow-Methods"), http.MethodGet) {
+		t.Fatal("session preflight did not allow credentialed GET requests")
+	}
+}
+
 func TestWidgetAppsRequiresAuthenticationAndFiltersApprovedOnly(t *testing.T) {
 	session := &models.BrowserSSOSession{
 		ID:         "test-session-id",
@@ -560,5 +584,9 @@ func TestWidgetAppsRequiresAuthenticationAndFiltersApprovedOnly(t *testing.T) {
 	}
 	if strings.Contains(raw, `"code":"klinik_pkp"`) || strings.Contains(raw, `"code":"arsiparis"`) {
 		t.Fatalf("unapproved apps leaked into widget apps response: %s", raw)
+	}
+	if !strings.Contains(raw, `"profileComplete":false`) ||
+		!strings.Contains(raw, `"completeProfileUrl":"/lengkapi-data"`) {
+		t.Fatalf("profile completion fields missing from widget apps response: %s", raw)
 	}
 }
