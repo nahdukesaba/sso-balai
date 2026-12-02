@@ -162,6 +162,14 @@ func (h *BrowserSSOHandler) renderCompleteProfile(
 	okMsg string,
 ) error {
 	setAccountPortalPageHeaders(c)
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		nonce = csrf
+		if len(nonce) > 16 {
+			nonce = nonce[:16]
+		}
+	}
+	c.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	p := identity.Pegawai
 	if p == nil {
 		p = &models.Pegawai{
@@ -192,6 +200,7 @@ func (h *BrowserSSOHandler) renderCompleteProfile(
 		GelarDepan    string
 		GelarBelakang string
 		CSRF          string
+		Nonce         string
 		ReturnTo      string
 		Error         string
 		Message       string
@@ -208,6 +217,7 @@ func (h *BrowserSSOHandler) renderCompleteProfile(
 		GelarDepan:    derefStr(p.GelarDepan),
 		GelarBelakang: derefStr(p.GelarBelakang),
 		CSRF:          csrf,
+		Nonce:         nonce,
 		ReturnTo:      returnTo,
 		Error:         errMsg,
 		Message:       okMsg,
@@ -326,6 +336,14 @@ func (h *BrowserSSOHandler) renderEditProfile(
 	okMsg string,
 ) error {
 	setAccountPortalPageHeaders(c)
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		nonce = csrf
+		if len(nonce) > 16 {
+			nonce = nonce[:16]
+		}
+	}
+	c.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	p := identity.Pegawai
 	if p == nil {
 		p = &models.Pegawai{
@@ -400,5 +418,41 @@ var completeProfileTemplate = template.Must(template.New("complete-profile").Par
 .form-grid .full{grid-column:1/-1}
 .form-grid label{margin-top:0}
 textarea{width:100%;margin-top:.35rem;padding:.68rem .85rem;border:1px solid #cbd5e1;border-radius:.55rem;font:inherit;font-size:.92rem;background:#fff}
+input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 .ok{padding:.75rem .95rem;border-radius:.6rem;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:.88rem;font-weight:600;margin:1rem 0 0}
-</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Lengkapi Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="email">Email Akun Balai</label><input id="email" value="{{.Email}}" disabled></div><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan">Jabatan (opsional)</label><input id="jabatan" name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div><div><label for="golongan">Golongan *</label><input id="golongan" name="golongan" value="{{.Golongan}}" placeholder="mis. III/c, IV/a, IX" required></div><div><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main></body></html>`))
+</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Lengkapi Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="email">Email Akun Balai</label><input id="email" value="{{.Email}}" disabled></div><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan">Jabatan (opsional)</label><input id="jabatan" name="jabatan" value="{{.Jabatan}}" placeholder="mis. Kepala Seksi Perencanaan"></div><div><label for="golongan">Golongan *</label><input id="golongan" name="golongan" value="{{.Golongan}}" placeholder="mis. III/c, IV/a, IX" required></div><div><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main><script nonce="{{.Nonce}}">
+(function(){
+  var nip = document.getElementById('nip');
+  var nik = document.getElementById('nik');
+  if (!nip || !nik) return;
+  function sync(source) {
+    var hasNip = nip.value.trim() !== '';
+    var hasNik = nik.value.trim() !== '';
+    if (source === 'nip' && hasNip) {
+      nik.value = '';
+      nik.disabled = true;
+      nip.disabled = false;
+      return;
+    }
+    if (source === 'nik' && hasNik) {
+      nip.value = '';
+      nip.disabled = true;
+      nik.disabled = false;
+      return;
+    }
+    if (hasNip && !hasNik) {
+      nik.disabled = true;
+      nip.disabled = false;
+    } else if (hasNik && !hasNip) {
+      nip.disabled = true;
+      nik.disabled = false;
+    } else {
+      nip.disabled = false;
+      nik.disabled = false;
+    }
+  }
+  nip.addEventListener('input', function(){ sync('nip'); });
+  nik.addEventListener('input', function(){ sync('nik'); });
+  sync('');
+})();
+</script></body></html>`))
