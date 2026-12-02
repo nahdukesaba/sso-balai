@@ -806,6 +806,37 @@ func (r *SSOAdminRepository) BackfillPegawaiMissingFields(
 	return tag.RowsAffected() > 0, nil
 }
 
+// ListDistinctJabatan returns all distinct non-empty jabatan values stored in app_pegawai.
+func (r *SSOAdminRepository) ListDistinctJabatan(ctx context.Context) ([]string, error) {
+	if r == nil || r.pool == nil {
+		return nil, nil
+	}
+	rows, err := r.pool.Query(
+		ctx,
+		`SELECT DISTINCT BTRIM(jabatan)
+		 FROM public.app_pegawai
+		 WHERE deleted_at IS NULL
+		   AND COALESCE(BTRIM(jabatan), '') <> ''
+		 ORDER BY BTRIM(jabatan) ASC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var val string
+		if err := rows.Scan(&val); err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(val) != "" {
+			out = append(out, strings.TrimSpace(val))
+		}
+	}
+	return out, rows.Err()
+}
+
 func (r *SSOAdminRepository) SoftDeleteUser(ctx context.Context, appUserID string) error {
 	uid := strings.TrimSpace(appUserID)
 	if _, err := r.pool.Exec(

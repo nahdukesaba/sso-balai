@@ -130,6 +130,8 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		}
 	}
 	appsInactive := appsTotal - appsActive
+	dbJabatan, _ := h.adminRepo.ListDistinctJabatan(c.UserContext())
+	jabatanOptions := mergeJabatanOptions(dbJabatan)
 
 	var out strings.Builder
 	ssoOrigin := requestOrigin(c)
@@ -147,6 +149,7 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		DocsMarkdown        string
 		Apps                []appRow
 		Users               []repository.SSOAdminUser
+		JabatanOptions      []string
 		PegawaiTotal        int
 		PegawaiLengkap      int
 		PegawaiBelumLengkap int
@@ -168,6 +171,7 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		DocsMarkdown:        buildSSOIntegrationMarkdown(ssoOrigin),
 		Apps:                appRows,
 		Users:               users,
+		JabatanOptions:      jabatanOptions,
 		PegawaiTotal:        pegawaiTotal,
 		PegawaiLengkap:      pegawaiLengkap,
 		PegawaiBelumLengkap: pegawaiBelumLengkap,
@@ -916,6 +920,108 @@ main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
 input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 @media(max-width:860px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:static;min-height:auto}.side-sep{margin:.85rem 0 .65rem;padding-top:0}}
 `
+
+var presetJabatanOptions = []string{
+	"Kepala Balai",
+	"Kepala Subbagian Umum dan Tata Usaha",
+	"Kepala Seksi Perencanaan",
+	"Kepala Seksi Pelaksanaan",
+	"Kepala Satuan Kerja",
+	"Pejabat Pembuat Komitmen (PPK)",
+	"Pejabat Penandatangan Surat Perintah Membayar (PPSPM)",
+	"Bendahara Pengeluaran",
+	"Bendahara Penerimaan",
+	"Penata Kelola Perumahan Ahli Pertama",
+	"Penata Kelola Perumahan Ahli Muda",
+	"Penata Kelola Perumahan Ahli Madya",
+	"Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Pertama",
+	"Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Muda",
+	"Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Madya",
+	"Teknik Tata Bangunan dan Perumahan Terampil",
+	"Teknik Tata Bangunan dan Perumahan Mahir",
+	"Teknik Tata Bangunan dan Perumahan Penyelia",
+	"Teknik Tata Bangunan dan Perumahan Ahli Pertama",
+	"Teknik Tata Bangunan dan Perumahan Ahli Muda",
+	"Teknik Tata Bangunan dan Perumahan Ahli Madya",
+	"Penata Ruang Ahli Pertama",
+	"Penata Ruang Ahli Muda",
+	"Penata Ruang Ahli Madya",
+	"Pengelola Pengadaan Barang/Jasa Ahli Pertama",
+	"Pengelola Pengadaan Barang/Jasa Ahli Muda",
+	"Pengelola Pengadaan Barang/Jasa Ahli Madya",
+	"Pembina Jasa Konstruksi Ahli Pertama",
+	"Pembina Jasa Konstruksi Ahli Muda",
+	"Pembina Jasa Konstruksi Ahli Madya",
+	"Surveyor Pemetaan Terampil",
+	"Surveyor Pemetaan Ahli Pertama",
+	"Pranata Komputer Terampil",
+	"Pranata Komputer Mahir",
+	"Pranata Komputer Penyelia",
+	"Pranata Komputer Ahli Pertama",
+	"Pranata Komputer Ahli Muda",
+	"Pranata Komputer Ahli Madya",
+	"Arsiparis Terampil",
+	"Arsiparis Mahir",
+	"Arsiparis Penyelia",
+	"Arsiparis Ahli Pertama",
+	"Arsiparis Ahli Muda",
+	"Arsiparis Ahli Madya",
+	"Analis Kebijakan Ahli Pertama",
+	"Analis Kebijakan Ahli Muda",
+	"Analis Kebijakan Ahli Madya",
+	"Analis Pengelolaan Keuangan APBN Ahli Pertama",
+	"Analis Pengelolaan Keuangan APBN Ahli Muda",
+	"Analis Pengelolaan Keuangan APBN Ahli Madya",
+	"Pranata Keuangan APBN Terampil",
+	"Pranata Keuangan APBN Mahir",
+	"Pranata Keuangan APBN Penyelia",
+	"Analis Sumber Daya Manusia Aparatur Ahli Pertama",
+	"Analis Sumber Daya Manusia Aparatur Ahli Muda",
+	"Pranata Sumber Daya Manusia Aparatur Terampil",
+	"Pranata Sumber Daya Manusia Aparatur Mahir",
+	"Perencana Ahli Pertama",
+	"Perencana Ahli Muda",
+	"Perencana Ahli Madya",
+	"Pranata Hubungan Masyarakat Terampil",
+	"Pranata Hubungan Masyarakat Ahli Pertama",
+	"Auditor Ahli Pertama",
+	"Auditor Ahli Muda",
+	"Analis Hukum Ahli Pertama",
+	"Analis Hukum Ahli Muda",
+	"Statistisi Ahli Pertama",
+	"Penata Layanan Operasional",
+	"Pengelola Layanan Operasional",
+	"Operator Layanan Operasional",
+	"Penelaah Teknis Kebijakan",
+	"Pengadministrasi Perkantoran",
+	"Pengolah Data dan Informasi",
+	"Tenaga Pendukung Teknis",
+	"Tenaga Administrasi",
+	"Pramubakti",
+	"Satpam",
+	"Pengemudi",
+}
+
+func mergeJabatanOptions(dbValues []string) []string {
+	seen := make(map[string]bool, len(presetJabatanOptions)+len(dbValues))
+	merged := make([]string, 0, len(presetJabatanOptions)+len(dbValues))
+	for _, opt := range presetJabatanOptions {
+		key := strings.ToLower(strings.TrimSpace(opt))
+		if key != "" && !seen[key] {
+			seen[key] = true
+			merged = append(merged, opt)
+		}
+	}
+	for _, raw := range dbValues {
+		formatted := formatJabatan(raw)
+		key := strings.ToLower(formatted)
+		if key != "" && !seen[key] {
+			seen[key] = true
+			merged = append(merged, formatted)
+		}
+	}
+	return merged
+}
 
 func formatJabatan(raw string) string {
 	fields := strings.Fields(strings.TrimSpace(raw))
@@ -1802,86 +1908,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       }
     });
   });
-  var jabatanOptions = [
-    'Kepala Balai',
-    'Kepala Subbagian Umum dan Tata Usaha',
-    'Kepala Seksi Perencanaan',
-    'Kepala Seksi Pelaksanaan',
-    'Kepala Satuan Kerja',
-    'Pejabat Pembuat Komitmen (PPK)',
-    'Pejabat Penandatangan Surat Perintah Membayar (PPSPM)',
-    'Bendahara Pengeluaran',
-    'Bendahara Penerimaan',
-    'Penata Kelola Perumahan Ahli Pertama',
-    'Penata Kelola Perumahan Ahli Muda',
-    'Penata Kelola Perumahan Ahli Madya',
-    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Pertama',
-    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Muda',
-    'Penata Kelola Bangunan Gedung dan Kawasan Permukiman Ahli Madya',
-    'Teknik Tata Bangunan dan Perumahan Terampil',
-    'Teknik Tata Bangunan dan Perumahan Mahir',
-    'Teknik Tata Bangunan dan Perumahan Penyelia',
-    'Teknik Tata Bangunan dan Perumahan Ahli Pertama',
-    'Teknik Tata Bangunan dan Perumahan Ahli Muda',
-    'Teknik Tata Bangunan dan Perumahan Ahli Madya',
-    'Penata Ruang Ahli Pertama',
-    'Penata Ruang Ahli Muda',
-    'Penata Ruang Ahli Madya',
-    'Pengelola Pengadaan Barang/Jasa Ahli Pertama',
-    'Pengelola Pengadaan Barang/Jasa Ahli Muda',
-    'Pengelola Pengadaan Barang/Jasa Ahli Madya',
-    'Pembina Jasa Konstruksi Ahli Pertama',
-    'Pembina Jasa Konstruksi Ahli Muda',
-    'Pembina Jasa Konstruksi Ahli Madya',
-    'Surveyor Pemetaan Terampil',
-    'Surveyor Pemetaan Ahli Pertama',
-    'Pranata Komputer Terampil',
-    'Pranata Komputer Mahir',
-    'Pranata Komputer Penyelia',
-    'Pranata Komputer Ahli Pertama',
-    'Pranata Komputer Ahli Muda',
-    'Pranata Komputer Ahli Madya',
-    'Arsiparis Terampil',
-    'Arsiparis Mahir',
-    'Arsiparis Penyelia',
-    'Arsiparis Ahli Pertama',
-    'Arsiparis Ahli Muda',
-    'Arsiparis Ahli Madya',
-    'Analis Kebijakan Ahli Pertama',
-    'Analis Kebijakan Ahli Muda',
-    'Analis Kebijakan Ahli Madya',
-    'Analis Pengelolaan Keuangan APBN Ahli Pertama',
-    'Analis Pengelolaan Keuangan APBN Ahli Muda',
-    'Analis Pengelolaan Keuangan APBN Ahli Madya',
-    'Pranata Keuangan APBN Terampil',
-    'Pranata Keuangan APBN Mahir',
-    'Pranata Keuangan APBN Penyelia',
-    'Analis Sumber Daya Manusia Aparatur Ahli Pertama',
-    'Analis Sumber Daya Manusia Aparatur Ahli Muda',
-    'Pranata Sumber Daya Manusia Aparatur Terampil',
-    'Pranata Sumber Daya Manusia Aparatur Mahir',
-    'Perencana Ahli Pertama',
-    'Perencana Ahli Muda',
-    'Perencana Ahli Madya',
-    'Pranata Hubungan Masyarakat Terampil',
-    'Pranata Hubungan Masyarakat Ahli Pertama',
-    'Auditor Ahli Pertama',
-    'Auditor Ahli Muda',
-    'Analis Hukum Ahli Pertama',
-    'Analis Hukum Ahli Muda',
-    'Statistisi Ahli Pertama',
-    'Penata Layanan Operasional',
-    'Pengelola Layanan Operasional',
-    'Operator Layanan Operasional',
-    'Penelaah Teknis Kebijakan',
-    'Pengadministrasi Perkantoran',
-    'Pengolah Data dan Informasi',
-    'Tenaga Pendukung Teknis',
-    'Tenaga Administrasi',
-    'Pramubakti',
-    'Satpam',
-    'Pengemudi'
-  ];
+  var jabatanOptions = {{.JabatanOptions}};
   var lowerWords = {dan:1, atau:1, di:1, ke:1, dari:1, pada:1, untuk:1, yang:1};
   var upperWords = {apbn:1, apbd:1, sdm:1, ppk:1, ppspm:1, asn:1, pns:1, pppk:1, pkp:1, bp3kp:1, pupr:1, it:1, tu:1, bmn:1, spbe:1};
   function formatTitle(raw) {
