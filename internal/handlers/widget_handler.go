@@ -183,6 +183,9 @@ const appSwitcherWidgetScript = `(function(){
       this._defaultLogo = null;
       this._unauthorized = false;
       this._profileCheckVersion = 0;
+      this._promptHost = null;
+      this._promptRoot = null;
+      this._promptSessionKey = 'true';
       this._onDocClick = this._handleDocClick.bind(this);
       this._onKeyDown = this._handleKeyDown.bind(this);
     }
@@ -204,6 +207,7 @@ const appSwitcherWidgetScript = `(function(){
 
     disconnectedCallback() {
       this._profileCheckVersion++;
+      this._removeProfilePrompt();
       document.removeEventListener('click', this._onDocClick);
       document.removeEventListener('keydown', this._onKeyDown);
     }
@@ -236,72 +240,108 @@ const appSwitcherWidgetScript = `(function(){
       var self = this;
       var version = ++this._profileCheckVersion;
       var explicit = this._profileAttributeValue();
-      if (typeof explicit === 'boolean') {
-        this._syncProfilePrompt(explicit);
-        return;
-      }
 
-      function readProfile(response) {
+      function readJson(response) {
         if (!response.ok) return null;
-        return response.json().then(function(data){
-          return data && typeof data.profileComplete === 'boolean' ? data.profileComplete : null;
-        }).catch(function(){ return null; });
+        return response.json().catch(function(){ return null; });
       }
 
-      fetch(this._appsEndpoint(), this._requestOptions())
-        .then(readProfile)
-        .catch(function(){ return null; })
-        .then(function(profileComplete){
-          if (typeof profileComplete === 'boolean') return profileComplete;
-          return fetch(self._ssoBase() + '/api/v1/auth/sso/session', self._requestOptions())
-            .then(readProfile)
+      var sessionPromise = fetch(self._ssoBase() + '/api/v1/auth/sso/session', self._requestOptions())
+        .then(readJson)
+        .catch(function(){ return null; });
+
+      var appsPromise = typeof explicit === 'boolean'
+        ? Promise.resolve(null)
+        : fetch(this._appsEndpoint(), this._requestOptions())
+            .then(readJson)
             .catch(function(){ return null; });
-        })
-        .then(function(profileComplete){
-          if (version !== self._profileCheckVersion || typeof profileComplete !== 'boolean') return;
-          self._syncProfilePrompt(profileComplete);
-        });
+
+      Promise.all([appsPromise, sessionPromise]).then(function(results){
+        if (version !== self._profileCheckVersion) return;
+        var appsData = results[0];
+        var sessionData = results[1];
+        var profileComplete = typeof explicit === 'boolean'
+          ? explicit
+          : (appsData && typeof appsData.profileComplete === 'boolean' ? appsData.profileComplete : null);
+        if (typeof profileComplete !== 'boolean' && sessionData && typeof sessionData.profileComplete === 'boolean') {
+          profileComplete = sessionData.profileComplete;
+        }
+        if (typeof profileComplete !== 'boolean') return;
+        var sid = (sessionData && typeof sessionData.sid === 'string' && sessionData.sid.trim())
+          || (appsData && typeof appsData.sid === 'string' && appsData.sid.trim())
+          || '';
+        var sessionKey = sid ? ('sid:' + sid) : 'true';
+        self._syncProfilePrompt(profileComplete, sessionKey);
+      });
     }
 
-    _profilePromptDismissed() {
-      try { return window.sessionStorage.getItem('bp3kp-sso-profile-prompt-dismissed') === 'true'; }
-      catch (_) { return false; }
+    _profilePromptDismissed(sessionKey) {
+      try {
+        var saved = window.sessionStorage.getItem('bp3kp-sso-profile-prompt-dismissed');
+        return saved === (sessionKey || 'true');
+      } catch (_) {
+        return false;
+      }
     }
 
     _dismissProfilePrompt() {
-      try { window.sessionStorage.setItem('bp3kp-sso-profile-prompt-dismissed', 'true'); } catch (_) {}
+      try {
+        window.sessionStorage.setItem('bp3kp-sso-profile-prompt-dismissed', this._promptSessionKey || 'true');
+      } catch (_) {}
       this._removeProfilePrompt();
     }
 
     _removeProfilePrompt() {
-      var prompt = this.shadowRoot.getElementById('profile-prompt');
-      if (prompt) prompt.remove();
+      if (this._promptHost && this._promptHost.parentNode) {
+        this._promptHost.remove();
+      }
+      this._promptHost = null;
+      this._promptRoot = null;
     }
 
-    _syncProfilePrompt(profileComplete) {
-      if (profileComplete || this._profilePromptDismissed()) {
+    _syncProfilePrompt(profileComplete, sessionKey) {
+      this._promptSessionKey = sessionKey || 'true';
+      if (profileComplete || this._profilePromptDismissed(this._promptSessionKey)) {
         this._removeProfilePrompt();
         return;
       }
-      if (this.shadowRoot.getElementById('profile-prompt')) return;
+      if (document.getElementById('bp3kp-profile-prompt-host')) return;
 
       var href = this._ssoBase() + '/lengkapi-data?return_to=' + encodeURIComponent(window.location.href);
-      var prompt = document.createElement('div');
-      prompt.id = 'profile-prompt';
-      prompt.className = 'profile-overlay';
-      prompt.innerHTML = '<section class="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-title" aria-describedby="profile-copy">'
+      var host = document.createElement('div');
+      host.id = 'bp3kp-profile-prompt-host';
+      var root = host.attachShadow({ mode: 'open' });
+      root.innerHTML = '<style>'
+        + ':host{all:initial;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif}'
+        + '.profile-overlay{position:fixed;inset:0;width:100vw;height:100dvh;z-index:2147483647;display:grid;place-items:center;box-sizing:border-box;padding:1rem;background:rgba(15,23,42,.62)}'
+        + '.profile-dialog{box-sizing:border-box;width:min(30rem,100%);padding:1.5rem;border:1px solid #cbd5e1;border-radius:1rem;background:#fff;color:#0f172a;box-shadow:0 24px 64px rgba(15,23,42,.28);text-align:left}'
+        + '.profile-dialog h2{margin:0;font-size:1.2rem;line-height:1.35;color:#0f172a}'
+        + '.profile-dialog p{margin:.7rem 0 0;font-size:.9rem;line-height:1.6;color:#475569}'
+        + '.profile-actions{display:flex;justify-content:flex-end;gap:.65rem;margin-top:1.3rem}'
+        + '.profile-later,.profile-cta{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:2.55rem;padding:.6rem .9rem;border-radius:.65rem;font:inherit;font-size:.85rem;font-weight:700;text-decoration:none;cursor:pointer}'
+        + '.profile-later{border:1px solid #cbd5e1;background:#fff;color:#334155}'
+        + '.profile-later:hover{background:#f8fafc;border-color:#94a3b8}'
+        + '.profile-cta{border:1px solid #0b5d78;background:#0b5d78;color:#fff}'
+        + '.profile-cta:hover{background:#084b61;border-color:#084b61}'
+        + '.profile-later:focus-visible,.profile-cta:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}'
+        + '@media(max-width:420px){.profile-dialog{padding:1.2rem}.profile-actions{flex-direction:column-reverse}.profile-later,.profile-cta{width:100%}}'
+        + '</style>'
+        + '<div id="profile-prompt" class="profile-overlay">'
+        + '<section class="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-title" aria-describedby="profile-copy">'
         + '<h2 id="profile-title">Lengkapi Data Pegawai di SSO</h2>'
         + '<p id="profile-copy">Data NIP/NIK, Golongan, dan No. HP Anda belum lengkap. Lengkapi data agar profil tetap seragam di semua aplikasi.</p>'
         + '<div class="profile-actions">'
         + '<button id="profile-later" class="profile-later" type="button">Nanti Saja</button>'
         + '<a class="profile-cta" href="' + esc(href) + '">Lengkapi di SSO</a>'
-        + '</div></section>';
-      this.shadowRoot.appendChild(prompt);
+        + '</div></section></div>';
+      (document.body || document.documentElement).appendChild(host);
+      this._promptHost = host;
+      this._promptRoot = root;
 
       var self = this;
-      var later = this.shadowRoot.getElementById('profile-later');
+      var later = root.getElementById('profile-later');
       later.addEventListener('click', function(){ self._dismissProfilePrompt(); });
-      setTimeout(function(){ if (later.isConnected) later.focus(); }, 0);
+      setTimeout(function(){ if (later && later.isConnected) later.focus(); }, 0);
     }
 
     _handleDocClick(e) {
@@ -312,12 +352,12 @@ const appSwitcherWidgetScript = `(function(){
     }
 
     _handleKeyDown(e) {
-      var prompt = this.shadowRoot.getElementById('profile-prompt');
+      var prompt = this._promptRoot ? this._promptRoot.getElementById('profile-prompt') : null;
       if (prompt && e.key === 'Tab') {
         var focusable = prompt.querySelectorAll('button, a[href]');
         var first = focusable[0];
         var last = focusable[focusable.length - 1];
-        var active = this.shadowRoot.activeElement;
+        var active = this._promptRoot.activeElement;
         if (e.shiftKey && active === first) {
           e.preventDefault();
           last.focus();
@@ -446,18 +486,6 @@ const appSwitcherWidgetScript = `(function(){
         + '.logo-box img{width:100%;height:100%;object-fit:contain;display:block}'
         + '.tile-label{font-size:.77rem;font-weight:600;line-height:1.2;text-align:center;word-break:break-word;color:#1e293b}'
         + '.loading{grid-column:1/-1;text-align:center;font-size:.82rem;color:#64748b;padding:1.25rem 0}'
-        + '.profile-overlay{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;box-sizing:border-box;padding:1rem;background:rgba(15,23,42,.62)}'
-        + '.profile-dialog{box-sizing:border-box;width:min(30rem,100%);padding:1.5rem;border:1px solid #cbd5e1;border-radius:1rem;background:#fff;color:#0f172a;box-shadow:0 24px 64px rgba(15,23,42,.28);text-align:left}'
-        + '.profile-dialog h2{margin:0;font-size:1.2rem;line-height:1.35;color:#0f172a}'
-        + '.profile-dialog p{margin:.7rem 0 0;font-size:.9rem;line-height:1.6;color:#475569}'
-        + '.profile-actions{display:flex;justify-content:flex-end;gap:.65rem;margin-top:1.3rem}'
-        + '.profile-later,.profile-cta{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:2.55rem;padding:.6rem .9rem;border-radius:.65rem;font:inherit;font-size:.85rem;font-weight:700;text-decoration:none;cursor:pointer}'
-        + '.profile-later{border:1px solid #cbd5e1;background:#fff;color:#334155}'
-        + '.profile-later:hover{background:#f8fafc;border-color:#94a3b8}'
-        + '.profile-cta{border:1px solid #0b5d78;background:#0b5d78;color:#fff}'
-        + '.profile-cta:hover{background:#084b61;border-color:#084b61}'
-        + '.profile-later:focus-visible,.profile-cta:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}'
-        + '@media(max-width:420px){.profile-dialog{padding:1.2rem}.profile-actions{flex-direction:column-reverse}.profile-later,.profile-cta{width:100%}}'
         + '</style>'
         + '<button id="trigger" class="trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Aplikasi BP3KP">'
         + '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg>'

@@ -675,28 +675,36 @@ func (s *BrowserSSOService) ResolveBrowserIdentity(
 	ctx context.Context,
 	rawToken string,
 ) (*models.Identity, error) {
+	_, identity, err := s.ResolveBrowserSession(ctx, rawToken)
+	return identity, err
+}
+
+func (s *BrowserSSOService) ResolveBrowserSession(
+	ctx context.Context,
+	rawToken string,
+) (string, *models.Identity, error) {
 	if strings.TrimSpace(rawToken) == "" {
-		return nil, nil
+		return "", nil, nil
 	}
 	session, err := s.store.GetActiveSessionByTokenHash(ctx, hashOpaqueToken(rawToken))
 	if err != nil || session == nil {
-		return nil, err
+		return "", nil, err
 	}
 	user, err := s.users.GetByAuthUserID(ctx, session.AuthUserID)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if user == nil || user.ID != session.AppUserID {
-		return nil, nil
+		return "", nil, nil
 	}
 	identity, err := s.identities.GetByUserID(ctx, session.AppUserID)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if identity == nil || identity.User == nil || identity.User.ID != session.AppUserID {
-		return nil, nil
+		return "", nil, nil
 	}
-	return identity, nil
+	return session.ID, identity, nil
 }
 
 func (s *BrowserSSOService) seal(plaintext, additionalData []byte) ([]byte, error) {
