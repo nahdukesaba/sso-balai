@@ -16,6 +16,14 @@ type publicAppItem struct {
 	LogoURL   string `json:"logoUrl"`
 }
 
+func isLocalHostname(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if idx := strings.IndexByte(h, ':'); idx >= 0 {
+		h = h[:idx]
+	}
+	return h == "localhost" || h == "127.0.0.1"
+}
+
 func requestOrigin(c *fiber.Ctx) string {
 	scheme := c.Protocol()
 	if xfProto := strings.TrimSpace(c.Get("X-Forwarded-Proto")); xfProto != "" {
@@ -91,6 +99,7 @@ func (h *BrowserSSOHandler) PublicApps(c *fiber.Ctx) error {
 	appUserID := strings.TrimSpace(identity.User.ID)
 
 	defaultLogo := requestOrigin(c) + "/widget/default-logo.png"
+	localDev := isLocalHostname(c.Hostname())
 	var items []publicAppItem
 	if h != nil && h.adminRepo != nil {
 		apps, err := h.adminRepo.ListApprovedUserApplications(c.UserContext(), appUserID)
@@ -99,7 +108,13 @@ func (h *BrowserSSOHandler) PublicApps(c *fiber.Ctx) error {
 				if !a.IsActive {
 					continue
 				}
-				launchURL := strings.TrimSpace(a.LaunchURL)
+				var launchURL string
+				if localDev && h.portalService != nil {
+					launchURL = strings.TrimSpace(h.portalService.ConfiguredLaunchURL(a.Code))
+				}
+				if launchURL == "" {
+					launchURL = strings.TrimSpace(a.LaunchURL)
+				}
 				if launchURL == "" && h.portalService != nil {
 					launchURL = strings.TrimSpace(h.portalService.ConfiguredLaunchURL(a.Code))
 				}
@@ -434,6 +449,8 @@ const appSwitcherWidgetScript = `(function(){
       }
       var current = (this.getAttribute('current-app') || '').toLowerCase();
       var base = this._ssoBase();
+      var isLocalUrl = function(u){ return /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(String(u || '')); };
+      var isLocalBase = isLocalUrl(base);
       var fallbackLogo = this._defaultLogo || (base + '/widget/default-logo.png');
       var html = '';
       var apps = this._apps || [];
@@ -443,6 +460,9 @@ const appSwitcherWidgetScript = `(function(){
         var launchHref = (a && a.launchUrl) || '';
         if (!launchHref) continue;
         if (launchHref.charAt(0) === '/') launchHref = base + launchHref;
+        if (isLocalBase && !isLocalUrl(launchHref) && a && a.code) {
+          launchHref = base + '/portal/launch?app=' + encodeURIComponent(a.code);
+        }
         var logo = a.logoUrl || fallbackLogo;
         var isCurrent = current && String(a.code || '').toLowerCase() === current;
         html += '<a class="tile' + (isCurrent ? ' current' : '') + '" href="' + esc(launchHref) + '" target="_blank" rel="noopener">'

@@ -33,6 +33,7 @@ func TestAppSwitcherWidgetIncludesProfilePrompt(t *testing.T) {
 		"bp3kp-profile-prompt-host",
 		"(document.body || document.documentElement).appendChild(host)",
 		"'sid:' + sid",
+		"/portal/launch?app=",
 		"Lengkapi Data Pegawai di SSO",
 		"NIP/NIK, Golongan, dan No. HP",
 		"Nanti Saja",
