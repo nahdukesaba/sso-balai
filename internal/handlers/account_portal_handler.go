@@ -159,22 +159,29 @@ func renderAccountPortalLoggedIn(c *fiber.Ctx, view *models.AccountPortalView) e
 
 func (h *BrowserSSOHandler) renderAccountPortalLogin(c *fiber.Ctx, csrf string, request string, message string) error {
 	setAccountPortalPageHeaders(c)
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		return browserSSOError(c, fiber.StatusInternalServerError, "portal_unavailable", "Account portal is unavailable.")
+	}
+	formAction := "'self'"
 	if h != nil && h.service != nil && strings.TrimSpace(request) != "" {
 		if authReq, err := h.service.OpenAuthorizeRequest(request); err == nil {
 			if origins := h.service.AllowedFormActionOrigins(authReq.ClientID, authReq.RedirectURI); len(origins) > 0 {
-				c.Set("Content-Security-Policy", fmt.Sprintf(
-					"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self' %s; base-uri 'none'; frame-ancestors 'none'",
-					strings.Join(origins, " "),
-				))
+				formAction = "'self' " + strings.Join(origins, " ")
 			}
 		}
 	}
+	c.Set("Content-Security-Policy", fmt.Sprintf(
+		"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'nonce-%s'; form-action %s; base-uri 'none'; frame-ancestors 'none'",
+		nonce, formAction,
+	))
 	var output strings.Builder
 	if err := accountPortalLoginTemplate.Execute(&output, struct {
 		CSRF    string
 		Request string
 		Message string
-	}{csrf, request, message}); err != nil {
+		Nonce   string
+	}{csrf, request, message, nonce}); err != nil {
 		return err
 	}
 	return c.SendString(output.String())
@@ -265,6 +272,13 @@ form[action="/logout"] button:hover{background:var(--danger-hover,#b91c1c)}
 label{display:block;margin-top:1rem;font-size:.84rem;font-weight:600;color:var(--ink)}
 input{width:100%;margin-top:.35rem;padding:.68rem .85rem;border:1px solid #cbd5e1;border-radius:.55rem;font:inherit;font-size:.92rem;background:#fff;transition:border-color .15s ease,box-shadow .15s ease}
 input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px #0b5d7822}
+.pw-wrap{position:relative;margin-top:.35rem}
+.pw-wrap input{margin-top:0;padding-right:2.75rem}
+.pw-toggle{position:absolute;top:50%;right:.4rem;transform:translateY(-50%);display:grid;place-items:center;width:2.1rem;height:2.1rem;padding:0;border:0;border-radius:.45rem;background:transparent;color:#64748b;cursor:pointer;transition:color .15s ease,background .15s ease}
+.pw-toggle:hover{color:var(--ink);background:#f1f5f9}
+.pw-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pw-toggle svg{width:1.1rem;height:1.1rem;display:block}
+.pw-toggle [hidden]{display:none}
 .error{padding:.65rem .85rem;border-radius:.55rem;background:#fef2f2;border:1px solid #fecaca;color:#b42318;font-size:.85rem;font-weight:500;margin:0 0 .5rem}
 .form-foot{display:flex;justify-content:space-between;align-items:center;margin-top:1rem;font-size:.84rem}
 .footer-link{color:var(--accent);font-weight:600;text-decoration:none}
@@ -282,4 +296,4 @@ var accountPortalLoggedInTemplate = template.Must(template.New("account-portal")
 	"safeLogoSrc": safeLogoSrc,
 }).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Akun Balai Pegawai - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav">{{if .IsSSOAdmin}}<a class="button sm" href="/admin/sso">Kelola SSO</a>{{end}}<a class="button secondary sm" href="/profile">Edit Profil</a><span class="user-chip"><span class="avatar" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>{{.Identity.User.FullName}}</span><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="hero"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Halo, {{.Identity.User.FullName}}</h1><p class="lead">Pilih aplikasi layanan internal yang ingin Anda buka.</p></section>{{if .PendingAuthorization}}<div class="pending-box"><div><strong>Otorisasi Aplikasi Siap</strong><p class="muted" style="margin:.2rem 0 0">Lanjutkan masuk ke {{.PendingAuthorization.ApplicationName}} menggunakan sesi akun Anda.</p></div><a class="button" href="{{.PendingAuthorization.ContinueURL}}">Lanjut ke {{.PendingAuthorization.ApplicationName}}</a></div>{{end}}<div class="section-head"><h2>Aplikasi Anda</h2><span class="section-hint">Terhubung dengan Akun Balai</span></div><div class="apps">{{range .Applications}}<article class="card"><div class="card-top"><div class="app-tile" aria-hidden="true"><img src="{{safeLogoSrc .LogoURL}}" alt="" onerror="this.onerror=null;this.src='/widget/default-logo.png'"/></div><div class="card-meta"><p class="status {{.StatusClass}}"><span class="status-dot" aria-hidden="true"></span>{{.StatusLabel}}</p>{{if .RoleLabel}}<p class="role">{{.RoleLabel}}</p>{{end}}</div></div><h2>{{.Name}}</h2>{{if .Description}}<p class="muted">{{.Description}}</p>{{end}}{{if .Launchable}}<a class="button" href="{{.LaunchURL}}">Buka Aplikasi</a>{{else}}<div class="no-launch-hint"><span class="no-launch-text">{{if eq .StatusClass "status-pending"}}Menunggu Persetujuan Admin{{else if eq .StatusClass "status-rejected"}}Permohonan Akses Ditolak{{else if eq .StatusClass "status-disabled"}}Akses Dinonaktifkan{{else}}Belum Memiliki Akses{{end}}</span></div>{{end}}</article>{{else}}<p class="muted">Tidak Ada Aplikasi Yang Tersedia</p>{{end}}</div><footer class="portal-foot">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></main></body></html>`))
 
-var accountPortalLoginTemplate = template.Must(template.New("account-portal-login").Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Masuk - Akun Balai Pegawai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style></head><body>` + accountPortalBrandHeader + `</div></header><div class="auth-wrap"><section class="auth-card"><div class="auth-head"><img class="brand-logo" src="` + accountPortalLogoDataURI + `" alt="" aria-hidden="true"><h1>Masuk</h1><p class="lead">Gunakan Email & Password Akun Balai Anda</p></div>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<form method="post" action="/account/login"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="request" value="{{.Request}}"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" placeholder="nama@bp3kpsumatera2.com" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required><button class="button" type="submit" style="width:100%;margin-top:1.35rem">Masuk</button></form><div class="form-foot"><a class="footer-link" href="/forgot-password">Lupa Password?</a></div></section></div></body></html>`))
+var accountPortalLoginTemplate = template.Must(template.New("account-portal-login").Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Masuk - Akun Balai Pegawai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style></head><body>` + accountPortalBrandHeader + `</div></header><div class="auth-wrap"><section class="auth-card"><div class="auth-head"><img class="brand-logo" src="` + accountPortalLogoDataURI + `" alt="" aria-hidden="true"><h1>Masuk</h1><p class="lead">Gunakan Email & Password Akun Balai Anda</p></div>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<form method="post" action="/account/login"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="request" value="{{.Request}}"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" placeholder="nama@bp3kpsumatera2.com" required><label for="password">Password</label><div class="pw-wrap"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required><button type="button" id="pw-toggle" class="pw-toggle" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password"><svg id="pw-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg><svg id="pw-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></button></div><button class="button" type="submit" style="width:100%;margin-top:1.35rem">Masuk</button></form><div class="form-foot"><a class="footer-link" href="/forgot-password">Lupa Password?</a></div></section></div><script nonce="{{.Nonce}}">(function(){var input=document.getElementById('password');var btn=document.getElementById('pw-toggle');var eye=document.getElementById('pw-eye');var eyeOff=document.getElementById('pw-eye-off');if(!input||!btn)return;btn.addEventListener('click',function(){var show=input.type==='password';input.type=show?'text':'password';if(eye)eye.hidden=show;if(eyeOff)eyeOff.hidden=!show;btn.setAttribute('aria-pressed',show?'true':'false');var label=show?'Sembunyikan password':'Tampilkan password';btn.setAttribute('aria-label',label);btn.setAttribute('title',label);});})();</script></body></html>`))
