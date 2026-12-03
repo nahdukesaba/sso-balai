@@ -352,7 +352,9 @@ func main() {
 	browserSSOHandler.SetAdminRepository(ssoAdminRepository)
 	browserSSOHandler.SetAdminAuthService(supabaseAdminService)
 	authMiddleware := middleware.NewAuthMiddleware(authService)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{
+		ReadBufferSize: 16 * 1024,
+	})
 
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{

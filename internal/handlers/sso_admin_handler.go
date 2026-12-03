@@ -711,10 +711,6 @@ func (h *BrowserSSOHandler) AdminSSOBulkImportUsers(c *fiber.Ctx) error {
 			row.GelarDepan,
 			row.GelarBelakang,
 		)
-		if err != nil {
-			failCount++
-			continue
-		}
 		if targetAppID != "" {
 			_ = h.adminRepo.UpsertMembership(c.UserContext(), uid, targetAppID, targetRole, targetStatus)
 		}

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -221,6 +222,42 @@ func (s *BrowserSSOService) getClient(clientID string) (registeredBrowserSSOClie
 	defer s.mu.RUnlock()
 	client, ok := s.clients[strings.TrimSpace(clientID)]
 	return client, ok
+}
+
+// AllowedFormActionOrigins returns the redirect URI origin plus any registered
+// post-logout (frontend) origins for the client so backend-callback apps can
+// finish their redirect chain under Chromium's form-action CSP.
+func (s *BrowserSSOService) AllowedFormActionOrigins(clientID, redirectURI string) []string {
+	seen := make(map[string]struct{})
+	var origins []string
+	addOrigin := func(raw string) {
+		parsed, err := url.ParseRequestURI(strings.TrimSpace(raw))
+		if err != nil {
+			return
+		}
+		scheme := strings.ToLower(parsed.Scheme)
+		if (scheme != "http" && scheme != "https") || parsed.Host == "" || parsed.User != nil {
+			return
+		}
+		origin := (&url.URL{Scheme: scheme, Host: parsed.Host}).String()
+		if _, exists := seen[origin]; !exists {
+			seen[origin] = struct{}{}
+			origins = append(origins, origin)
+		}
+	}
+
+	addOrigin(redirectURI)
+	if client, ok := s.getClient(clientID); ok && len(client.postLogoutURIs) > 0 {
+		extras := make([]string, 0, len(client.postLogoutURIs))
+		for uri := range client.postLogoutURIs {
+			extras = append(extras, uri)
+		}
+		sort.Strings(extras)
+		for _, uri := range extras {
+			addOrigin(uri)
+		}
+	}
+	return origins
 }
 
 func (s *BrowserSSOService) UpsertClient(config BrowserSSOClient) error {

@@ -161,10 +161,10 @@ func (h *BrowserSSOHandler) renderAccountPortalLogin(c *fiber.Ctx, csrf string, 
 	setAccountPortalPageHeaders(c)
 	if h != nil && h.service != nil && strings.TrimSpace(request) != "" {
 		if authReq, err := h.service.OpenAuthorizeRequest(request); err == nil {
-			if origin, originErr := browserSSORedirectOrigin(authReq.RedirectURI); originErr == nil && origin != "" {
+			if origins := h.service.AllowedFormActionOrigins(authReq.ClientID, authReq.RedirectURI); len(origins) > 0 {
 				c.Set("Content-Security-Policy", fmt.Sprintf(
 					"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self' %s; base-uri 'none'; frame-ancestors 'none'",
-					origin,
+					strings.Join(origins, " "),
 				))
 			}
 		}
