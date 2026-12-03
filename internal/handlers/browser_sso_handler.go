@@ -236,7 +236,7 @@ func (h *BrowserSSOHandler) LoginPage(c *fiber.Ctx) error {
 		return browserSSOError(c, fiber.StatusInternalServerError, "sso_unavailable", "Browser SSO is unavailable.")
 	}
 	h.setCSRFCookie(c, csrf)
-	return h.renderLogin(c, request, authorizeRequest.RedirectURI, csrf, "")
+	return h.renderLogin(c, request, authorizeRequest.ClientID, authorizeRequest.RedirectURI, csrf, "")
 }
 
 func (h *BrowserSSOHandler) LoginSubmit(c *fiber.Ctx) error {
@@ -260,7 +260,7 @@ func (h *BrowserSSOHandler) LoginSubmit(c *fiber.Ctx) error {
 		c.UserContext(), c.FormValue("email"), c.FormValue("password"),
 	)
 	if err != nil {
-		return h.renderLogin(c, request, authorizeRequest.RedirectURI, csrf, "Email atau password tidak valid.")
+		return h.renderLogin(c, request, authorizeRequest.ClientID, authorizeRequest.RedirectURI, csrf, "Email atau password tidak valid.")
 	}
 	h.setSessionCookie(c, rawToken, expiresAt)
 	h.clearCookie(c, browserSSOCSRFCookie)
@@ -495,6 +495,7 @@ func (h *BrowserSSOHandler) Introspect(c *fiber.Ctx) error {
 func (h *BrowserSSOHandler) renderLogin(
 	c *fiber.Ctx,
 	request string,
+	clientID string,
 	redirectURI string,
 	csrf string,
 	message string,
@@ -503,11 +504,17 @@ func (h *BrowserSSOHandler) renderLogin(
 	if err != nil {
 		return browserSSOError(c, fiber.StatusBadRequest, "invalid_authorize_request", "Invalid SSO authorization request.")
 	}
+	origins := []string{redirectOrigin}
+	if h != nil && h.service != nil {
+		if allowed := h.service.AllowedFormActionOrigins(clientID, redirectURI); len(allowed) > 0 {
+			origins = allowed
+		}
+	}
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	c.Set("Referrer-Policy", "no-referrer")
 	c.Set("Content-Security-Policy", fmt.Sprintf(
 		"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self' %s; base-uri 'none'; frame-ancestors 'none'",
-		redirectOrigin,
+		strings.Join(origins, " "),
 	))
 	c.Type("html", "utf-8")
 	var output strings.Builder

@@ -221,7 +221,7 @@ func TestBrowserSSOLoginPageCSPAllowsOnlyRegisteredCallbackOrigin(t *testing.T) 
 	}
 	csp := loginResponse.Header.Get("Content-Security-Policy")
 	if loginResponse.StatusCode != http.StatusOK ||
-		!strings.Contains(csp, "form-action 'self' http://localhost:8081;") {
+		!strings.Contains(csp, "form-action 'self' http://localhost:8081 http://silapet.test:8080;") {
 		t.Fatalf("unexpected login CSP: %d %q", loginResponse.StatusCode, csp)
 	}
 	if strings.Contains(csp, "/auth/sso/callback") || strings.Contains(csp, "source=central") {

@@ -590,3 +590,48 @@ func TestWidgetAppsRequiresAuthenticationAndFiltersApprovedOnly(t *testing.T) {
 		t.Fatalf("profile completion fields missing from widget apps response: %s", raw)
 	}
 }
+
+func TestAccountPortalLoginCSPIncludesFrontendOriginForBackendCallbackClient(t *testing.T) {
+	handler, _, _ := newAccountPortalHandler(t, nil, nil, nil)
+	if err := handler.service.UpsertClient(services.BrowserSSOClient{
+		ClientID:               "arsiparis-web",
+		ApplicationCode:        models.ApplicationCodeArsiparis,
+		AccessPolicy:           services.ApplicationAccessAutoUser,
+		IntrospectionSecret:    "12345678901234567890123456789012",
+		RedirectURIs:           []string{"http://localhost:8084/api/auth/sso/callback"},
+		PostLogoutRedirectURIs: []string{"http://localhost:3004/login"},
+	}); err != nil {
+		t.Fatalf("upsert arsiparis client: %v", err)
+	}
+	sealed, err := handler.service.SealAuthorizeRequest(models.BrowserSSOAuthorizeRequest{
+		ClientID:            "arsiparis-web",
+		RedirectURI:         "http://localhost:8084/api/auth/sso/callback",
+		ResponseType:        "code",
+		State:               "state-value-1234567890",
+		CodeChallenge:       "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+		CodeChallengeMethod: "S256",
+	})
+	if err != nil {
+		t.Fatalf("seal authorize request: %v", err)
+	}
+
+	app := fiber.New()
+	app.Get("/account/login", handler.PortalLoginPage)
+	app.Get("/login", handler.LoginPage)
+
+	for _, path := range []string{"/account/login", "/login"} {
+		req := httptest.NewRequest(http.MethodGet, path+"?request="+url.QueryEscape(sealed), nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s request failed: %v", path, err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s expected 200, got %d", path, resp.StatusCode)
+		}
+		csp := resp.Header.Get("Content-Security-Policy")
+		want := "form-action 'self' http://localhost:8084 http://localhost:3004;"
+		if !strings.Contains(csp, want) {
+			t.Fatalf("%s expected CSP containing %q, got %q", path, want, csp)
+		}
+	}
+}
