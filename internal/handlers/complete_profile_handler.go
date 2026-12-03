@@ -291,45 +291,27 @@ func (h *BrowserSSOHandler) EditProfileSubmit(c *fiber.Ctx) error {
 		return h.renderEditProfile(c, identity, newCSRF, returnTo, "Sesi form kedaluwarsa, silakan coba lagi.", "")
 	}
 
-	fullName := strings.TrimSpace(c.FormValue("full_name"))
-	phone := strings.TrimSpace(c.FormValue("phone"))
-	alamat := strings.TrimSpace(c.FormValue("alamat"))
 	newPassword := c.FormValue("new_password")
 	confirmPassword := c.FormValue("confirm_password")
 
-	if fullName == "" {
-		return h.renderEditProfile(c, identity, csrf, returnTo, "Nama Lengkap wajib diisi.", "")
+	if len(newPassword) < 8 {
+		return h.renderEditProfile(c, identity, csrf, returnTo, "Password baru minimal 8 karakter.", "")
 	}
-	if newPassword != "" {
-		if len(newPassword) < 8 {
-			return h.renderEditProfile(c, identity, csrf, returnTo, "Password baru minimal 8 karakter.", "")
-		}
-		if newPassword != confirmPassword {
-			return h.renderEditProfile(c, identity, csrf, returnTo, "Konfirmasi password baru tidak cocok.", "")
-		}
+	if newPassword != confirmPassword {
+		return h.renderEditProfile(c, identity, csrf, returnTo, "Konfirmasi password baru tidak cocok.", "")
 	}
-
-	// Strictly bind update to authenticated identity.User.ID (no IDOR).
-	if err := h.adminRepo.UpdateBasicProfile(
-		c.UserContext(),
-		identity.User.ID,
-		fullName,
-		phone,
-		alamat,
-	); err != nil {
-		return h.renderEditProfile(c, identity, csrf, returnTo, "Gagal menyimpan profil: "+err.Error(), "")
+	if h.adminAuth == nil || identity.User.AuthUserID == nil || strings.TrimSpace(*identity.User.AuthUserID) == "" {
+		return h.renderEditProfile(c, identity, csrf, returnTo, "Layanan perubahan password tidak tersedia untuk akun ini.", "")
 	}
-
-	if h.adminAuth != nil && identity.User.AuthUserID != nil && strings.TrimSpace(*identity.User.AuthUserID) != "" {
-		if err := h.adminAuth.UpdateUser(c.UserContext(), strings.TrimSpace(*identity.User.AuthUserID), fullName, newPassword); err != nil {
-			return h.renderEditProfile(c, identity, csrf, returnTo, "Profil tersimpan, tetapi gagal memperbarui password/auth: "+err.Error(), "")
-		}
+	// Strictly bind update to authenticated identity.User.AuthUserID (no IDOR).
+	if err := h.adminAuth.UpdateUser(c.UserContext(), strings.TrimSpace(*identity.User.AuthUserID), "", newPassword); err != nil {
+		return h.renderEditProfile(c, identity, csrf, returnTo, "Gagal memperbarui password: "+err.Error(), "")
 	}
 
 	if returnTo != "" {
 		return c.Redirect(returnTo, fiber.StatusSeeOther)
 	}
-	return c.Redirect("/profile?msg="+url.QueryEscape("Profil akun Anda berhasil diperbarui."), fiber.StatusSeeOther)
+	return c.Redirect("/profile?msg="+url.QueryEscape("Password akun Anda berhasil diperbarui."), fiber.StatusSeeOther)
 }
 
 func (h *BrowserSSOHandler) renderEditProfile(
@@ -404,20 +386,19 @@ func (h *BrowserSSOHandler) renderEditProfile(
 	return c.SendString(out.String())
 }
 
-var editProfileTemplate = template.Must(template.New("edit-profile").Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Edit Profil - Akun Balai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `
-.profile-card{width:min(42rem,100%);margin:0 auto;padding:2rem;border:1px solid var(--line);border-radius:1.25rem;background:var(--surface);box-shadow:var(--shadow)}
+var editProfileTemplate = template.Must(template.New("edit-profile").Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ubah Password - Akun Balai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `
+.profile-card{width:min(44rem,100%);margin:0 auto;padding:2rem;border:1px solid var(--line);border-radius:1.25rem;background:var(--surface);box-shadow:var(--shadow)}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.85rem 1rem;margin-top:1.25rem}
 .form-grid .full{grid-column:1/-1}
 .form-grid label{margin-top:0}
-textarea{width:100%;margin-top:.35rem;padding:.68rem .85rem;border:1px solid #cbd5e1;border-radius:.55rem;font:inherit;font-size:.92rem;background:#fff}
 .ok{padding:.75rem .95rem;border-radius:.6rem;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:.88rem;font-weight:600;margin:1rem 0 0}
-.ro-box{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.65rem;padding:.9rem 1rem;border-radius:.75rem;background:#f8fafc;border:1px solid var(--line);margin-top:1rem;font-size:.82rem}
+.ro-box{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem 1rem;padding:.9rem 1rem;border-radius:.75rem;background:#f8fafc;border:1px solid var(--line);margin-top:1rem;font-size:.82rem}
 .ro-label{color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.ro-val{font-weight:600;color:var(--ink);margin-top:.15rem}
-.divider{grid-column:1/-1;border-top:1px solid var(--line);margin:.35rem 0}
-</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Edit Profil Akun</h1><p class="lead">Perbarui nama, nomor telepon, alamat, atau password akun SSO Anda.</p>{{if not .IsComplete}}<div class="notice-box"><strong>Data Kepegawaian Belum Lengkap</strong>NIP/NIK atau Golongan Anda belum lengkap. <a class="footer-link" href="/lengkapi-data{{if .ReturnTo}}?return_to={{.ReturnTo}}{{end}}">Lengkapi Data Pegawai &rarr;</a></div>{{end}}{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<div class="ro-box"><div><div class="ro-label">Email</div><div class="ro-val">{{.Email}}</div></div><div><div class="ro-label">NIP / NIK</div><div class="ro-val">{{if .NIP}}{{.NIP}}{{else if .NIK}}{{.NIK}}{{else}}-{{end}}</div></div><div><div class="ro-label">Jabatan</div><div class="ro-val">{{if .Jabatan}}{{.Jabatan}}{{else}}-{{end}}</div></div><div><div class="ro-label">Golongan</div><div class="ro-val">{{if .Golongan}}{{.Golongan}}{{else}}-{{end}}</div></div></div><form method="post" action="/profile" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="phone">No. HP / Telepon</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..."></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="divider"></div><div><label for="new_password">Password Baru (opsional)</label><input id="new_password" name="new_password" type="password" minlength="8" autocomplete="new-password" placeholder="Min. 8 karakter"></div><div><label for="confirm_password">Konfirmasi Password Baru</label><input id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password" placeholder="Ulangi password baru"></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan Profil</button></div></form></section></main></body></html>`))
+.ro-val{font-weight:600;color:var(--ink);margin-top:.15rem;overflow-wrap:anywhere}
+@media(max-width:640px){.ro-box{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Ubah Password</h1><p class="lead">Perbarui password akun SSO Anda.</p>{{if not .IsComplete}}<div class="notice-box"><strong>Data Kepegawaian Belum Lengkap</strong>NIP/NIK atau Golongan Anda belum lengkap. <a class="footer-link" href="/lengkapi-data{{if .ReturnTo}}?return_to={{.ReturnTo}}{{end}}">Lengkapi Data Pegawai &rarr;</a></div>{{end}}{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<div class="ro-box"><div><div class="ro-label">Email</div><div class="ro-val">{{.Email}}</div></div><div><div class="ro-label">NIP / NIK</div><div class="ro-val">{{if .NIP}}{{.NIP}}{{else if .NIK}}{{.NIK}}{{else}}-{{end}}</div></div><div><div class="ro-label">Jabatan</div><div class="ro-val">{{if .Jabatan}}{{.Jabatan}}{{else}}-{{end}}</div></div><div><div class="ro-label">Golongan</div><div class="ro-val">{{if .Golongan}}{{.Golongan}}{{else}}-{{end}}</div></div></div><form method="post" action="/profile" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div><label for="new_password">Password Baru *</label><input id="new_password" name="new_password" type="password" minlength="8" autocomplete="new-password" placeholder="Min. 8 karakter" required></div><div><label for="confirm_password">Konfirmasi Password Baru *</label><input id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password" placeholder="Ulangi password baru" required></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan Password</button></div></form></section></main></body></html>`))
 
-var completeProfileTemplate = template.Must(template.New("complete-profile").Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lengkapi Data Pegawai - Akun Balai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `
+var completeProfileTemplate = template.Must(template.New("complete-profile").Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Data Pegawai - Akun Balai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `
 .profile-card{width:min(44rem,100%);margin:0 auto;padding:2rem;border:1px solid var(--line);border-radius:1.25rem;background:var(--surface);box-shadow:var(--shadow)}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.85rem 1rem;margin-top:1.25rem}
 .form-grid .full{grid-column:1/-1}
@@ -433,7 +414,7 @@ input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 .combo-item:hover,.combo-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .combo-empty{padding:.6rem .75rem;font-size:.82rem;color:var(--muted)}
 .ok{padding:.75rem .95rem;border-radius:.6rem;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:.88rem;font-weight:600;margin:1rem 0 0}
-</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Lengkapi Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="email">Email Akun Balai</label><input id="email" value="{{.Email}}" disabled></div><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan_search">Jabatan (opsional)</label><div class="combo" id="jabatan-combo"><input type="hidden" id="jabatan" name="jabatan" value="{{.Jabatan}}"><input id="jabatan_search" type="text" autocomplete="off" placeholder="Cari atau ketik jabatan (mis. Kepala Seksi, Penata Kelola)..."><span class="combo-arrow">&#9662;</span><div class="combo-list" id="jabatan-list" role="listbox"></div></div></div><div><label for="golongan_search">Golongan *</label><div class="combo" id="golongan-combo"><input type="hidden" id="golongan" name="golongan" value="{{.Golongan}}"><input id="golongan_search" type="text" autocomplete="off" placeholder="Cari golongan (mis. III/c, Penata, PPPK)..." required><span class="combo-arrow">&#9662;</span><div class="combo-list" id="golongan-list" role="listbox"></div></div></div><div><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main><script nonce="{{.Nonce}}">
+</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><a class="button secondary sm" href="/logout?portal=1">Keluar</a></div></div></header><main><section class="profile-card"><div class="hero-badge">Single Sign-On · BP3KP Sumatera II</div><h1>Data Pegawai</h1><p class="lead">Pastikan data kepegawaian Anda lengkap agar seluruh aplikasi internal BP3KP Sumatera II dapat menggunakan profil yang akurat.</p>{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}{{if .Error}}<p class="error" role="alert" style="margin-top:1rem">{{.Error}}</p>{{end}}<form method="post" action="/lengkapi-data" class="form-grid"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><div class="full"><label for="full_name">Nama Lengkap *</label><input id="full_name" name="full_name" value="{{.FullName}}" required></div><div class="full"><label for="phone">No. HP / WhatsApp *</label><input id="phone" name="phone" value="{{.Phone}}" placeholder="0812..." required></div><div><label for="gelar_depan">Gelar Depan</label><input id="gelar_depan" name="gelar_depan" value="{{.GelarDepan}}" placeholder="mis. Dr., Ir."></div><div><label for="gelar_belakang">Gelar Belakang</label><input id="gelar_belakang" name="gelar_belakang" value="{{.GelarBelakang}}" placeholder="mis. S.T., M.T."></div><div><label for="nip">NIP (isi salah satu NIP/NIK) *</label><input id="nip" name="nip" value="{{.NIP}}" placeholder="18 digit NIP"></div><div><label for="nik">NIK (isi salah satu NIP/NIK) *</label><input id="nik" name="nik" value="{{.NIK}}" placeholder="16 digit NIK"></div><div><label for="jabatan_search">Jabatan (opsional)</label><div class="combo" id="jabatan-combo"><input type="hidden" id="jabatan" name="jabatan" value="{{.Jabatan}}"><input id="jabatan_search" type="text" autocomplete="off" placeholder="Cari atau ketik jabatan (mis. Kepala Seksi, Penata Kelola)..."><span class="combo-arrow">&#9662;</span><div class="combo-list" id="jabatan-list" role="listbox"></div></div></div><div><label for="golongan_search">Golongan *</label><div class="combo" id="golongan-combo"><input type="hidden" id="golongan" name="golongan" value="{{.Golongan}}"><input id="golongan_search" type="text" autocomplete="off" placeholder="Cari golongan (mis. III/c, Penata, PPPK)..." required><span class="combo-arrow">&#9662;</span><div class="combo-list" id="golongan-list" role="listbox"></div></div></div><div class="full"><label for="alamat">Alamat</label><textarea id="alamat" name="alamat" rows="2" placeholder="Alamat domisili">{{.Alamat}}</textarea></div><div class="full actions" style="margin-top:.5rem">{{if .ReturnTo}}<a class="button secondary" href="{{.ReturnTo}}">Kembali ke Aplikasi</a>{{else}}<a class="button secondary" href="/">Kembali ke Portal</a>{{end}}<button class="button" type="submit">Simpan &amp; Lanjutkan</button></div></form></section></main><script nonce="{{.Nonce}}">
 (function(){
   var nip = document.getElementById('nip');
   var nik = document.getElementById('nik');
