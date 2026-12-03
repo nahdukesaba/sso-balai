@@ -440,7 +440,7 @@ func (h *BrowserSSOHandler) Session(c *fiber.Ctx) error {
 	if strings.TrimSpace(browserToken) == "" {
 		return c.JSON(fiber.Map{"authenticated": false})
 	}
-	identity, err := h.service.ResolveBrowserIdentity(c.UserContext(), browserToken)
+	sid, identity, err := h.service.ResolveBrowserSession(c.UserContext(), browserToken)
 	if err != nil || identity == nil || identity.User == nil {
 		return c.JSON(fiber.Map{"authenticated": false})
 	}
@@ -450,6 +450,7 @@ func (h *BrowserSSOHandler) Session(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"authenticated":   true,
+		"sid":             sid,
 		"user":            identity.User,
 		"pegawai":         identity.Pegawai,
 		"profileComplete": identity.Pegawai.IsProfileComplete(),
