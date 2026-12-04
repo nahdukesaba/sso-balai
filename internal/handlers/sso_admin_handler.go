@@ -1225,7 +1225,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 <div class="v2-layout">
   <aside class="v2-sidebar" aria-label="Menu Admin SSO">
     <a class="v2-brand" href="/admin/sso?tab=dashboard">
-      <div class="v2-brand-mark">PKP</div>
+      <img src="` + accountPortalLogoDataURI + `" alt="BP3KP Sumatera II" style="width:36px;height:36px;border-radius:9px;object-fit:contain;background:#f8fafc;border:1px solid var(--v2-line);padding:3px;flex-shrink:0">
       <div>
         <div class="v2-brand-name">SSO Balai</div>
         <div class="v2-brand-sub">BP3KP Sumatera II</div>
