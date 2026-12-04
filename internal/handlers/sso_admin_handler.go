@@ -933,6 +933,7 @@ body{margin:0;background:var(--v2-bg);color:var(--v2-ink);min-height:100vh}
 .app-foot{border-top:1px solid var(--v2-line);padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
 .code-chip{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--v2-muted);background:#f8fafc;padding:2px 7px;border-radius:5px;border:1px solid var(--v2-line)}
 .panel-box{background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:12px;overflow:hidden;margin-bottom:18px}
+.panel-pad{padding:20px}
 .toolbar{padding:12px 16px;border-bottom:1px solid var(--v2-line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#fff}
 .search-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
 .search-bar input{margin:0;width:min(300px,100%);border:1px solid #cbd5e1;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px}
@@ -986,9 +987,9 @@ tr:hover td{background:#f8fafc}
 .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px}
 .detail-lbl{color:var(--v2-muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .detail-val{font-weight:600;margin-top:2px;color:var(--v2-ink);overflow-wrap:anywhere}
-.doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:16px}
-.doc-step{padding:16px;border:1px solid var(--v2-line);border-radius:12px;background:#fff;min-width:0;overflow-wrap:anywhere}
-.doc-step code{word-break:break-all;font-size:12px}
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.doc-step{padding:16px;border:1px solid var(--v2-line);border-radius:10px;background:#f8fafc;min-width:0}
+.doc-step code{overflow-wrap:anywhere;font-size:12px;background:#e2e8f0;padding:1px 5px;border-radius:4px;color:var(--v2-ink)}
 .doc-step-num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:var(--v2-teal);color:#fff;font-size:12px;font-weight:700;margin-bottom:8px}
 .doc-step h3{margin:0 0 4px;font-size:14px}
 .doc-step p{margin:0;font-size:12.5px;color:var(--v2-muted);line-height:1.45}
@@ -1649,14 +1650,14 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   {{end}}
 </section>
 {{else if eq .Tab "docs"}}
-<section class="panel-box">
-  <h2 style="margin-bottom:.4rem">Alur Cepat Integrasi SSO &amp; App Launcher</h2>
-  <p class="muted" style="margin-bottom:1.1rem">Pilih website terdaftar pada bagian <strong>Master Prompt</strong> di bawah agar <code>Client ID</code>, <code>Code</code>, dan <code>Redirect URI</code> langsung terisi otomatis, lalu salin atau download file <code>.md</code>-nya untuk diberikan ke AI Coding Assistant.</p>
+<section class="panel-box panel-pad">
+  <h2 style="margin:0 0 6px;font-size:16px">Alur Cepat Integrasi SSO &amp; App Launcher</h2>
+  <p class="muted" style="margin:0 0 16px;font-size:13px">Pilih website terdaftar pada bagian <strong>Master Prompt</strong> di bawah agar <code>Client ID</code>, <code>Code</code>, dan <code>Redirect URI</code> langsung terisi otomatis, lalu salin atau download file <code>.md</code>-nya untuk AI Coding Assistant.</p>
   <div class="doc-grid">
     <div class="doc-step">
       <div class="doc-step-num">1</div>
       <h3>Daftarkan Aplikasi di SSO</h3>
-      <p>Buka menu <strong>Aplikasi &amp; Client SSO</strong>, isi <code>Code</code>, <code>Client ID</code>, <code>Launch URL</code>, <code>Redirect URIs</code> (URL callback), serta logo aplikasi.</p>
+      <p>Buka menu <strong>Aplikasi &amp; Client</strong>, isi <code>Code</code>, <code>Client ID</code>, <code>Launch URL</code>, <code>Redirect URIs</code>, serta logo aplikasi.</p>
     </div>
     <div class="doc-step">
       <div class="doc-step-num">2</div>
@@ -1677,13 +1678,13 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 </section>
 
 <section class="panel-box">
-  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.85rem">
+  <div class="toolbar">
     <div>
-      <h2 style="margin:0">Master Prompt</h2>
-      <p class="muted" style="margin:.2rem 0 0;font-size:.82rem">Pilih website terdaftar agar <code>Client ID</code>, <code>Code</code>, <code>Launch URL</code>, dan <code>Redirect URI</code> otomatis terpasang di Master Prompt.</p>
+      <strong style="font-size:15px;display:block">Master Prompt</strong>
+      <span class="muted" style="font-size:12.5px">Pilih website terdaftar agar <code>Client ID</code>, <code>Code</code>, <code>Launch URL</code>, dan <code>Redirect URI</code> otomatis terpasang.</span>
     </div>
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem">
-      <select id="docs-app-select" aria-label="Pilih Website Terdaftar" style="width:auto;margin-top:0;padding:.42rem .75rem;font-size:.83rem;font-weight:600">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+      <select id="docs-app-select" aria-label="Pilih Website Terdaftar" style="width:auto;margin:0;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:12.5px;font-weight:600;background:#fff">
         {{range .Apps}}
         <option value="{{.Code}}"
           data-code="{{.Code}}"
@@ -1698,7 +1699,9 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <a id="download-docs-md-link" class="button sm" href="/admin/sso/docs.md">Download .md</a>
     </div>
   </div>
-  <pre id="docs-md-source" class="code-pre" data-template="{{.DocsTemplate}}">{{.DocsMarkdown}}</pre>
+  <div style="padding:16px">
+    <pre id="docs-md-source" class="code-pre" data-template="{{.DocsTemplate}}">{{.DocsMarkdown}}</pre>
+  </div>
 </section>
 {{else}}
 <dialog id="modal-create-user" class="sso-modal" aria-labelledby="modal-create-user-title">
