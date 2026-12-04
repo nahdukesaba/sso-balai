@@ -955,7 +955,20 @@ tr:hover td{background:#f8fafc}
 .users-table td{vertical-align:middle}
 .row-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;white-space:nowrap}
 .select-col{display:none;width:2.5rem;text-align:center}
-#users-section.select-mode .select-col{display:table-cell}
+#users-section.select-mode .select-col{display:flex;align-items:center}
+.dir-list{display:flex;flex-direction:column}
+.dir-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-bottom:1px solid #f1f5f9;transition:background .12s}
+.dir-row:last-child{border-bottom:0}
+.dir-row:hover{background:#f8fafc}
+.dir-row[hidden]{display:none}
+.dir-left{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 280px}
+.dir-avatar{width:36px;height:36px;border-radius:999px;background:#e0f2fe;color:var(--v2-teal);border:1px solid #bae6fd;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex-shrink:0}
+.dir-info{min-width:0}
+.dir-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--v2-ink)}
+.dir-sub{font-size:12px;color:var(--v2-muted);margin-top:2px;overflow-wrap:anywhere}
+.dir-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end}
+.dir-empty{padding:24px 18px;text-align:center;color:var(--v2-muted);font-size:13px}
+.dir-empty[hidden]{display:none}
 .pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
 .pill.approved{background:#ecfdf5;color:#047857}
 .pill.pending{background:#fffbeb;color:#b45309}
@@ -1224,6 +1237,46 @@ func safeLogoSrc(raw string) template.URL {
 var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.FuncMap{
 	"safeLogoSrc":       safeLogoSrc,
 	"normalizeGolongan": normalizeGolongan,
+	"initials": func(name string) string {
+		parts := strings.Fields(strings.TrimSpace(name))
+		if len(parts) == 0 {
+			return "U"
+		}
+		if len(parts) == 1 {
+			r := []rune(parts[0])
+			if len(r) >= 2 {
+				return strings.ToUpper(string(r[:2]))
+			}
+			return strings.ToUpper(string(r))
+		}
+		r1 := []rune(parts[0])
+		r2 := []rune(parts[1])
+		return strings.ToUpper(string(r1[:1]) + string(r2[:1]))
+	},
+	"adminAppPreview": func(mems []repository.SSOAdminUserMembership) []string {
+		var out []string
+		for _, m := range mems {
+			if m.Role == "admin" {
+				out = append(out, m.ApplicationName)
+				if len(out) == 2 {
+					break
+				}
+			}
+		}
+		return out
+	},
+	"adminAppExtra": func(mems []repository.SSOAdminUserMembership) int {
+		total := 0
+		for _, m := range mems {
+			if m.Role == "admin" {
+				total++
+			}
+		}
+		if total > 2 {
+			return total - 2
+		}
+		return 0
+	},
 }).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Pusat SSO - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + ssoAdminStyles + `</style></head><body>
 <div class="v2-layout">
   <aside class="v2-sidebar" aria-label="Menu Admin SSO">
@@ -1519,65 +1572,43 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <button type="button" id="pegawai-reset-btn" class="button secondary sm" hidden>Reset</button>
     </form>
   </div>
-  <div class="table-wrap">
-    <table class="users-table">
-      <thead>
-        <tr>
-          <th>Nama Pegawai</th>
-          <th>NIP / NIK</th>
-          <th>Jabatan &amp; Golongan</th>
-          <th>Kontak</th>
-          <th>Status Data</th>
-          <th style="text-align:right">Aksi</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .Users}}
-        {{$uid := .ID}}
-        {{$isComplete := and .FullName .Golongan (or .NIP .NIK)}}
-        <tr data-pegawai-row data-status="{{if $isComplete}}complete{{else}}incomplete{{end}}" data-search-text="{{.GelarDepan}} {{.FullName}} {{.GelarBelakang}} {{.Email}} {{.NIP}} {{.NIK}} {{.Jabatan}} {{normalizeGolongan .Golongan}} {{.Phone}} {{.Alamat}}">
-          <td>
-            <strong>{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}</strong>
-            <div class="muted" style="font-size:.78rem">{{.Email}}</div>
-            {{if .Alamat}}<div class="muted" style="font-size:.75rem">{{.Alamat}}</div>{{end}}
-          </td>
-          <td>
-            <div>NIP: {{if .NIP}}{{.NIP}}{{else}}<span class="muted">-</span>{{end}}</div>
-            <div class="muted" style="font-size:.78rem">NIK: {{if .NIK}}{{.NIK}}{{else}}-{{end}}</div>
-          </td>
-          <td>
-            <div>{{if .Jabatan}}{{.Jabatan}}{{else}}<span class="muted">-</span>{{end}}</div>
-            <div class="muted" style="font-size:.78rem">Gol: {{if .Golongan}}{{normalizeGolongan .Golongan}}{{else}}-{{end}}</div>
-          </td>
-          <td>{{if .Phone}}{{.Phone}}{{else}}<span class="muted">-</span>{{end}}</td>
-          <td>
-            {{if $isComplete}}
-              <span class="pill approved">Lengkap</span>
-            {{else}}
-              <span class="pill pending">Belum Lengkap</span>
-            {{end}}
-          </td>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="button secondary sm pegawai-detail-btn"
-                data-uid="{{$uid}}"
-                data-nama="{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}"
-                data-email="{{.Email}}"
-                data-nip="{{.NIP}}"
-                data-nik="{{.NIK}}"
-                data-jabatan="{{.Jabatan}}"
-                data-golongan="{{normalizeGolongan .Golongan}}"
-                data-phone="{{.Phone}}"
-                data-alamat="{{.Alamat}}"
-                data-status="{{if $isComplete}}Lengkap{{else}}Belum Lengkap{{end}}">Detail</button>
-              <button type="button" class="button secondary sm" data-open-modal="modal-pegawai-{{$uid}}">Edit Pegawai</button>
-            </div>
-          </td>
-        </tr>
-        {{end}}
-        <tr id="pegawai-empty-row" {{if .Users}}hidden{{end}}><td colspan="6" class="muted">Tidak ada data pegawai yang cocok.</td></tr>
-      </tbody>
-    </table>
+  <div class="dir-list" id="pegawai-list">
+    {{range .Users}}
+    {{$uid := .ID}}
+    {{$isComplete := and .FullName .Golongan (or .NIP .NIK)}}
+    <div class="dir-row" data-pegawai-row data-status="{{if $isComplete}}complete{{else}}incomplete{{end}}" data-search-text="{{.GelarDepan}} {{.FullName}} {{.GelarBelakang}} {{.Email}} {{.NIP}} {{.NIK}} {{.Jabatan}} {{normalizeGolongan .Golongan}} {{.Phone}} {{.Alamat}}">
+      <div class="dir-left">
+        <div class="dir-avatar">{{initials .FullName}}</div>
+        <div class="dir-info">
+          <div class="dir-title">
+            <span>{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}</span>
+          </div>
+          <div class="dir-sub">
+            {{if .NIP}}NIP {{.NIP}}{{else if .NIK}}NIK {{.NIK}}{{else}}NIP/NIK kosong{{end}}
+            {{if .Jabatan}} · {{.Jabatan}}{{end}}
+            {{if .Golongan}} · {{normalizeGolongan .Golongan}}{{end}}
+            · {{.Email}}
+          </div>
+        </div>
+      </div>
+      <div class="dir-right">
+        {{if $isComplete}}<span class="tag ok">Lengkap</span>{{else}}<span class="tag warn">Belum Lengkap</span>{{end}}
+        <button type="button" class="button secondary sm pegawai-detail-btn"
+          data-uid="{{$uid}}"
+          data-nama="{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}"
+          data-email="{{.Email}}"
+          data-nip="{{.NIP}}"
+          data-nik="{{.NIK}}"
+          data-jabatan="{{.Jabatan}}"
+          data-golongan="{{normalizeGolongan .Golongan}}"
+          data-phone="{{.Phone}}"
+          data-alamat="{{.Alamat}}"
+          data-status="{{if $isComplete}}Lengkap{{else}}Belum Lengkap{{end}}">Detail</button>
+        <button type="button" class="button secondary sm" data-open-modal="modal-pegawai-{{$uid}}">Edit Pegawai</button>
+      </div>
+    </div>
+    {{end}}
+    <div id="pegawai-empty-row" class="dir-empty" {{if .Users}}hidden{{end}}>Tidak ada data pegawai yang cocok.</div>
   </div>
   {{range .Users}}
   {{$uid := .ID}}
@@ -1795,83 +1826,72 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     <button type="button" id="cancel-select-btn" class="button secondary sm">Batal</button>
   </form>
 
-  <div class="table-wrap">
-    <table class="users-table">
-      <thead><tr><th class="select-col"><input type="checkbox" id="select-all-cb" title="Pilih Semua" aria-label="Pilih Semua"></th><th>Pengguna</th><th>Jabatan</th><th>Admin Pusat</th><th>Role Aplikasi</th><th style="text-align:right">Aksi</th></tr></thead>
-      <tbody id="users-tbody">
-        {{range .Users}}
-        {{$uid := .ID}}
-        <tr class="user-row" data-search="{{.FullName}} {{.Email}} {{.Jabatan}} {{.Phone}}">
-          <td class="select-col">
-            {{if not .IsDeleted}}
-            <input type="checkbox" class="user-cb" form="bulk-form" name="user_ids" value="{{$uid}}" aria-label="Pilih {{.FullName}}">
-            {{end}}
-          </td>
-          <td>
-            <strong>{{.FullName}}</strong>
-            {{if .IsDeleted}}<span class="pill disabled">Terhapus</span>{{end}}
-            <div class="muted" style="font-size:.78rem">{{.Email}}{{if .Phone}} · {{.Phone}}{{end}}</div>
-          </td>
-          <td>{{if .Jabatan}}<span style="font-size:.84rem">{{.Jabatan}}</span>{{else}}<span class="muted" style="font-size:.8rem">-</span>{{end}}</td>
-          <td>
-            {{if not .IsDeleted}}
-            <form method="post" action="/admin/sso/users/superadmin" class="inline-form">
-              <input type="hidden" name="csrf" value="{{$.CSRF}}">
-              <input type="hidden" name="app_user_id" value="{{$uid}}">
-              <input type="hidden" name="q" value="{{$.Search}}">
-              {{if .IsSSOAdmin}}
-                <input type="hidden" name="is_sso_admin" value="false">
-                <span class="pill admin">Admin Pusat</span>
-                <button class="button secondary sm" type="submit">Cabut</button>
-              {{else}}
-                <input type="hidden" name="is_sso_admin" value="true">
-                <button class="button secondary sm" type="submit">Jadikan Admin</button>
-              {{end}}
-            </form>
-            {{end}}
-          </td>
-          <td>
-            {{if not .IsDeleted}}
-            <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center">
-              {{$hasAdmin := false}}
-              {{range .Memberships}}{{if eq .Role "admin"}}{{$hasAdmin = true}}<span class="pill admin">{{.ApplicationName}}</span>{{end}}{{end}}
-              {{if not $hasAdmin}}<span class="muted" style="font-size:.8rem">Semua User</span>{{end}}
-            </div>
-            {{end}}
-          </td>
-          <td>
-            <div class="row-actions">
-              {{if .IsDeleted}}
-              <form method="post" action="/admin/sso/users/restore" class="inline-form">
-                <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                <input type="hidden" name="app_user_id" value="{{$uid}}">
-                <input type="hidden" name="q" value="{{$.Search}}">
-                <button class="button secondary sm" type="submit">Pulihkan</button>
-              </form>
-              {{else}}
-              <button type="button" class="button secondary sm" data-open-modal="modal-role-{{$uid}}">Atur Role</button>
-              <button type="button" class="button secondary sm" data-open-modal="modal-edit-{{$uid}}">Edit</button>
-              <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Password untuk akun {{.Email}} akan direset menjadi balaisumut. Lanjutkan?" data-confirm-title="Reset Password Pengguna" data-confirm-cta="Ya, Reset Password">
-                <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                <input type="hidden" name="app_user_id" value="{{$uid}}">
-                <input type="hidden" name="q" value="{{$.Search}}">
-                <input type="hidden" name="filter" value="{{$.Filter}}">
-                <button class="button secondary sm" type="submit" title="Reset password menjadi balaisumut">Reset PW</button>
-              </form>
-              <form method="post" action="/admin/sso/users/delete" class="inline-form">
-                <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                <input type="hidden" name="app_user_id" value="{{$uid}}">
-                <input type="hidden" name="q" value="{{$.Search}}">
-                <button class="button btn-danger sm" type="submit">Hapus</button>
-              </form>
-              {{end}}
-            </div>
-          </td>
-        </tr>
+  <div class="dir-list" id="users-tbody">
+    {{range .Users}}
+    {{$uid := .ID}}
+    <div class="dir-row user-row" data-search="{{.FullName}} {{.Email}} {{.Jabatan}} {{.Phone}}">
+      <div class="dir-left">
+        <span class="select-col" style="width:auto">
+          {{if not .IsDeleted}}
+          <input type="checkbox" class="user-cb" form="bulk-form" name="user_ids" value="{{$uid}}" aria-label="Pilih {{.FullName}}">
+          {{end}}
+        </span>
+        <div class="dir-avatar">{{initials .FullName}}</div>
+        <div class="dir-info">
+          <div class="dir-title">
+            <span>{{.FullName}}</span>
+            {{if .IsSSOAdmin}}<span class="tag ok">SSO Admin</span>{{end}}
+            {{if .IsDeleted}}<span class="tag danger">Terhapus</span>{{end}}
+          </div>
+          <div class="dir-sub">{{.Email}}{{if .Jabatan}} · {{.Jabatan}}{{end}}{{if .Phone}} · {{.Phone}}{{end}}</div>
+        </div>
+      </div>
+      <div class="dir-right">
+        {{if .IsDeleted}}
+        <form method="post" action="/admin/sso/users/restore" class="inline-form">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="app_user_id" value="{{$uid}}">
+          <input type="hidden" name="q" value="{{$.Search}}">
+          <button class="button secondary sm" type="submit">Pulihkan</button>
+        </form>
+        {{else}}
+        {{$preview := adminAppPreview .Memberships}}
+        {{$extra := adminAppExtra .Memberships}}
+        {{range $preview}}<span class="tag">{{.}}: Admin</span>{{end}}
+        {{if gt $extra 0}}<span class="tag">+{{$extra}} Apps</span>{{end}}
+        {{if not $preview}}<span class="tag">User</span>{{end}}
+        <form method="post" action="/admin/sso/users/superadmin" class="inline-form">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="app_user_id" value="{{$uid}}">
+          <input type="hidden" name="q" value="{{$.Search}}">
+          {{if .IsSSOAdmin}}
+            <input type="hidden" name="is_sso_admin" value="false">
+            <button class="button secondary sm" type="submit">Cabut Admin</button>
+          {{else}}
+            <input type="hidden" name="is_sso_admin" value="true">
+            <button class="button secondary sm" type="submit">Jadikan Admin</button>
+          {{end}}
+        </form>
+        <button type="button" class="button secondary sm" data-open-modal="modal-role-{{$uid}}">Atur Role</button>
+        <button type="button" class="button secondary sm" data-open-modal="modal-edit-{{$uid}}">Edit</button>
+        <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Password untuk akun {{.Email}} akan direset menjadi balaisumut. Lanjutkan?" data-confirm-title="Reset Password Pengguna" data-confirm-cta="Ya, Reset Password">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="app_user_id" value="{{$uid}}">
+          <input type="hidden" name="q" value="{{$.Search}}">
+          <input type="hidden" name="filter" value="{{$.Filter}}">
+          <button class="button secondary sm" type="submit" title="Reset password menjadi balaisumut">Reset PW</button>
+        </form>
+        <form method="post" action="/admin/sso/users/delete" class="inline-form" data-confirm="Pengguna {{.FullName}} ({{.Email}}) akan dihapus. Lanjutkan?" data-confirm-title="Hapus Pengguna" data-confirm-cta="Ya, Hapus">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="app_user_id" value="{{$uid}}">
+          <input type="hidden" name="q" value="{{$.Search}}">
+          <button class="button btn-danger sm" type="submit">Hapus</button>
+        </form>
         {{end}}
-        <tr id="no-search-results" hidden><td colspan="6" class="muted" style="text-align:center;padding:1.25rem">Tidak ada pengguna yang cocok.</td></tr>
-      </tbody>
-    </table>
+      </div>
+    </div>
+    {{end}}
+    <div id="no-search-results" class="dir-empty" hidden>Tidak ada pengguna yang cocok.</div>
   </div>
   {{range .Users}}
   {{if not .IsDeleted}}
@@ -2008,7 +2028,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   function applyLiveSearch(){
     if(!searchInput) return;
     var q = searchInput.value.trim().toLowerCase();
-    var rows = Array.prototype.slice.call(sec.querySelectorAll('tr.user-row'));
+    var rows = Array.prototype.slice.call(sec.querySelectorAll('.user-row'));
     var shown = 0;
     rows.forEach(function(row){
       var hay = (row.getAttribute('data-search') || '').toLowerCase();
