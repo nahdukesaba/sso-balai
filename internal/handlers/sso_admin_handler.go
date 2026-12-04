@@ -963,10 +963,16 @@ tr:hover td{background:#f8fafc}
 .dir-row[hidden]{display:none}
 .dir-left{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 280px}
 .dir-avatar{width:36px;height:36px;border-radius:999px;background:#e0f2fe;color:var(--v2-teal);border:1px solid #bae6fd;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex-shrink:0}
+.dir-avatar.ok{background:#ecfdf5;color:var(--v2-ok);border-color:#a7f3d0}
+.dir-avatar.warn{background:#fffbeb;color:var(--v2-warn);border-color:#fde68a}
 .dir-info{min-width:0}
 .dir-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--v2-ink)}
 .dir-sub{font-size:12px;color:var(--v2-muted);margin-top:2px;overflow-wrap:anywhere}
+.dir-mid{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 240px}
 .dir-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end}
+.seg{display:inline-flex;padding:3px;background:#f1f5f9;border-radius:8px;border:1px solid var(--v2-line);gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 11px;border-radius:6px;font:inherit;font-size:12px;font-weight:600;color:var(--v2-muted);cursor:pointer;white-space:nowrap}
+.seg button.active{background:#fff;color:var(--v2-ink);box-shadow:0 1px 2px rgba(15,23,42,.08)}
 .dir-empty{padding:24px 18px;text-align:center;color:var(--v2-muted);font-size:13px}
 .dir-empty[hidden]{display:none}
 .pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
@@ -1563,38 +1569,40 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   <div class="toolbar">
     <form method="get" action="/admin/sso" class="search-bar" id="pegawai-search-form">
       <input type="hidden" name="tab" value="pegawai">
-      <input id="pegawai-live-search" name="q" value="{{.Search}}" placeholder="Cari nama, NIP, NIK, jabatan, golongan..." autocomplete="off">
-      <select id="pegawai-status-filter" aria-label="Filter kelengkapan data">
-        <option value="all">Semua Status</option>
-        <option value="complete">Lengkap</option>
-        <option value="incomplete">Belum Lengkap</option>
-      </select>
+      <input type="hidden" id="pegawai-status-filter" value="all">
+      <input id="pegawai-live-search" name="q" value="{{.Search}}" placeholder="Cari realtime: nama, NIP, NIK, jabatan, golongan..." autocomplete="off">
       <button type="button" id="pegawai-reset-btn" class="button secondary sm" hidden>Reset</button>
     </form>
+    <div class="seg" id="pegawai-seg">
+      <button type="button" class="active" data-pfilter="all">Semua ({{.PegawaiTotal}})</button>
+      <button type="button" data-pfilter="complete">Lengkap ({{.PegawaiLengkap}})</button>
+      <button type="button" data-pfilter="incomplete">Belum Lengkap ({{.PegawaiBelumLengkap}})</button>
+    </div>
   </div>
   <div class="dir-list" id="pegawai-list">
     {{range .Users}}
     {{$uid := .ID}}
     {{$isComplete := and .FullName .Golongan (or .NIP .NIK)}}
     <div class="dir-row" data-pegawai-row data-status="{{if $isComplete}}complete{{else}}incomplete{{end}}" data-search-text="{{.GelarDepan}} {{.FullName}} {{.GelarBelakang}} {{.Email}} {{.NIP}} {{.NIK}} {{.Jabatan}} {{normalizeGolongan .Golongan}} {{.Phone}} {{.Alamat}}">
-      <div class="dir-left">
-        <div class="dir-avatar">{{initials .FullName}}</div>
+      <div class="dir-left" style="flex:0 1 280px">
+        <div class="dir-avatar {{if $isComplete}}ok{{else}}warn{{end}}">{{initials .FullName}}</div>
         <div class="dir-info">
           <div class="dir-title">
             <span>{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}</span>
           </div>
-          <div class="dir-sub">
-            {{if .NIP}}NIP {{.NIP}}{{else if .NIK}}NIK {{.NIK}}{{else}}NIP/NIK kosong{{end}}
-            {{if .Jabatan}} · {{.Jabatan}}{{end}}
-            {{if .Golongan}} · {{normalizeGolongan .Golongan}}{{end}}
-            · {{.Email}}
-          </div>
+          <div class="dir-sub">{{.Email}}</div>
         </div>
+      </div>
+      <div class="dir-mid">
+        {{if .NIP}}<span class="tag">NIP: {{.NIP}}</span>{{else if .NIK}}<span class="tag">NIK: {{.NIK}}</span>{{else}}<span class="tag warn">NIP / NIK Kosong</span>{{end}}
+        {{if .Jabatan}}<span class="tag">{{.Jabatan}}</span>{{end}}
+        {{if .Golongan}}<span class="tag">{{normalizeGolongan .Golongan}}</span>{{else}}<span class="tag warn">Golongan Kosong</span>{{end}}
       </div>
       <div class="dir-right">
         {{if $isComplete}}<span class="tag ok">Lengkap</span>{{else}}<span class="tag warn">Belum Lengkap</span>{{end}}
         <button type="button" class="button secondary sm pegawai-detail-btn"
           data-uid="{{$uid}}"
+          data-edit-modal="modal-pegawai-{{$uid}}"
           data-nama="{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}"
           data-email="{{.Email}}"
           data-nip="{{.NIP}}"
@@ -1872,15 +1880,21 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
             <button class="button secondary sm" type="submit">Jadikan Admin</button>
           {{end}}
         </form>
+        {{$isComplete := and .FullName .Golongan (or .NIP .NIK)}}
+        <button type="button" class="button secondary sm pegawai-detail-btn"
+          data-uid="{{$uid}}"
+          data-edit-modal="modal-edit-{{$uid}}"
+          data-nama="{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}"
+          data-email="{{.Email}}"
+          data-nip="{{.NIP}}"
+          data-nik="{{.NIK}}"
+          data-jabatan="{{.Jabatan}}"
+          data-golongan="{{normalizeGolongan .Golongan}}"
+          data-phone="{{.Phone}}"
+          data-alamat="{{.Alamat}}"
+          data-status="{{if $isComplete}}Lengkap{{else}}Belum Lengkap{{end}}">Detail</button>
         <button type="button" class="button secondary sm" data-open-modal="modal-role-{{$uid}}">Atur Role</button>
         <button type="button" class="button secondary sm" data-open-modal="modal-edit-{{$uid}}">Edit</button>
-        <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Password untuk akun {{.Email}} akan direset menjadi balaisumut. Lanjutkan?" data-confirm-title="Reset Password Pengguna" data-confirm-cta="Ya, Reset Password">
-          <input type="hidden" name="csrf" value="{{$.CSRF}}">
-          <input type="hidden" name="app_user_id" value="{{$uid}}">
-          <input type="hidden" name="q" value="{{$.Search}}">
-          <input type="hidden" name="filter" value="{{$.Filter}}">
-          <button class="button secondary sm" type="submit" title="Reset password menjadi balaisumut">Reset PW</button>
-        </form>
         <form method="post" action="/admin/sso/users/delete" class="inline-form" data-confirm="Pengguna {{.FullName}} ({{.Email}}) akan dihapus. Lanjutkan?" data-confirm-title="Hapus Pengguna" data-confirm-cta="Ya, Hapus">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
           <input type="hidden" name="app_user_id" value="{{$uid}}">
@@ -1919,6 +1933,16 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
           <button class="button sm" type="submit">Simpan Perubahan</button>
         </div>
       </form>
+      <div style="margin-top:16px;padding:12px 14px;border:1px dashed #fecaca;border-radius:10px;background:#fef2f2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+        <span style="font-size:12.5px;color:#7f1d1d">Reset password pengguna ke default <code>balaisumut</code>.</span>
+        <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Password untuk akun {{.Email}} akan direset menjadi balaisumut. Lanjutkan?" data-confirm-title="Reset Password Pengguna" data-confirm-cta="Ya, Reset Password">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="app_user_id" value="{{$uid}}">
+          <input type="hidden" name="q" value="{{$.Search}}">
+          <input type="hidden" name="filter" value="{{$.Filter}}">
+          <button class="button btn-danger sm" type="submit">Reset PW</button>
+        </form>
+      </div>
     </div>
   </dialog>
   <dialog id="modal-role-{{$uid}}" class="sso-modal" aria-labelledby="modal-role-title-{{$uid}}">
@@ -2354,11 +2378,26 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     }
     pForm.addEventListener('submit', function(e){ e.preventDefault(); applyPegawaiFilter(); });
     pSearch.addEventListener('input', applyPegawaiFilter);
-    pStatus.addEventListener('change', applyPegawaiFilter);
+    var pSeg = document.getElementById('pegawai-seg');
+    if(pSeg){
+      Array.prototype.slice.call(pSeg.querySelectorAll('button[data-pfilter]')).forEach(function(b){
+        b.addEventListener('click', function(){
+          Array.prototype.slice.call(pSeg.querySelectorAll('button[data-pfilter]')).forEach(function(x){ x.classList.remove('active'); });
+          b.classList.add('active');
+          pStatus.value = b.getAttribute('data-pfilter') || 'all';
+          applyPegawaiFilter();
+        });
+      });
+    }
     if(pReset){
       pReset.addEventListener('click', function(){
         pSearch.value = '';
         pStatus.value = 'all';
+        if(pSeg){
+          Array.prototype.slice.call(pSeg.querySelectorAll('button[data-pfilter]')).forEach(function(x){
+            x.classList.toggle('active', x.getAttribute('data-pfilter') === 'all');
+          });
+        }
         applyPegawaiFilter();
         pSearch.focus();
       });
@@ -2411,10 +2450,10 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   (function(){
     var dlg = document.getElementById('modal-detail-pegawai');
     if(!dlg) return;
-    var activeUid = '';
+    var activeEditModal = '';
     Array.prototype.slice.call(document.querySelectorAll('.pegawai-detail-btn')).forEach(function(btn){
       btn.addEventListener('click', function(){
-        activeUid = btn.getAttribute('data-uid') || '';
+        activeEditModal = btn.getAttribute('data-edit-modal') || ('modal-pegawai-' + (btn.getAttribute('data-uid') || ''));
         document.getElementById('dt-nama').textContent = btn.getAttribute('data-nama') || '-';
         document.getElementById('dt-email').textContent = btn.getAttribute('data-email') || '-';
         document.getElementById('dt-nip').textContent = btn.getAttribute('data-nip') || '-';
@@ -2434,8 +2473,8 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     if(editBtn){
       editBtn.addEventListener('click', function(){
         if(dlg.close) dlg.close();
-        if(activeUid){
-          var target = document.getElementById('modal-pegawai-' + activeUid);
+        if(activeEditModal){
+          var target = document.getElementById(activeEditModal);
           if(target && target.showModal) target.showModal();
         }
       });
