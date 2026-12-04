@@ -394,10 +394,41 @@ editProfileUrl.searchParams.set("return_to", window.location.href);
 - Setelah user kembali ke **__APP_NAME__**, panggil ulang ` + "`GET __SSO_ORIGIN__/api/v1/auth/me`" + ` (dengan ` + "`Authorization: Bearer <accessToken>`" + `) agar nama, nomor HP, dan status ` + "`profileComplete`" + ` di UI langsung terbarui.
 
 ### 6.4 Tambah Pegawai & Akun SSO dari Admin Aplikasi (` + "`POST /api/v1/auth/sso/pegawai`" + `)
-Jika Admin **__APP_NAME__** (role ` + "`admin`" + ` di aplikasi ini, meski bukan Superadmin SSO) perlu menambahkan pegawai baru sekaligus membuatkan akun SSO dari dalam **__APP_NAME__**:
-- Kirim ` + "`POST __SSO_ORIGIN__/api/v1/auth/sso/pegawai`" + ` dengan header ` + "`Authorization: Bearer <accessToken>`" + ` milik admin **__APP_NAME__**.
-- Field minimal: ` + "`clientId`" + ` (` + "`__CLIENT_ID__`" + `), ` + "`email`" + `, ` + "`fullName`" + `. Field opsional: ` + "`nip`" + `, ` + "`jabatan`" + `, ` + "`nik`" + `, ` + "`golongan`" + `, ` + "`phone`" + `, ` + "`gelarDepan`" + `, ` + "`gelarBelakang`" + `, ` + "`alamat`" + `.
-- **Password tidak perlu dikirim**: user baru otomatis dibuat dengan password default ` + "`balaisumut`" + ` dan langsung mendapat akses ` + "`user`" + ` (` + "`approved`" + `) ke **__APP_NAME__** (jika email sudah ada, password lama tidak ditimpa).
+Jika Admin **__APP_NAME__** (role ` + "`admin`" + ` di aplikasi ini, **meski bukan Superadmin SSO**) perlu menambahkan pegawai baru sekaligus membuatkan akun SSO langsung dari dalam **__APP_NAME__**:
+
+- **Endpoint**: ` + "`POST __SSO_ORIGIN__/api/v1/auth/sso/pegawai`" + `
+- **Header Wajib**:
+  - ` + "`Authorization: Bearer <accessToken>`" + ` (access token hasil ` + "`/api/v1/auth/sso/exchange`" + ` milik user dengan role ` + "`admin`" + ` di **__APP_NAME__**)
+  - ` + "`Content-Type: application/json`" + `
+- **Aturan Input & Password**:
+  - **Wajib**: ` + "`clientId`" + ` (` + "`__CLIENT_ID__`" + `), ` + "`email`" + `, ` + "`fullName`" + ` (atau ` + "`full_name`" + `).
+  - **Minimal Form Disarankan**: ` + "`fullName`" + `, ` + "`email`" + `, ` + "`nip`" + `, ` + "`jabatan`" + `.
+  - **Opsional Lain** (boleh dikirim jika ada, tidak wajib): ` + "`nik`" + `, ` + "`golongan`" + `, ` + "`phone`" + ` (` + "`no_hp`" + `), ` + "`gelarDepan`" + `, ` + "`gelarBelakang`" + `, ` + "`alamat`" + `.
+  - **Tanpa Input Password**: user baru otomatis dibuat dengan password default ` + "`balaisumut`" + ` dan langsung di-approve sebagai ` + "`user`" + ` di **__APP_NAME__**. Jika email sudah terdaftar di SSO, password lama tidak ditimpa dan field profil yang masih kosong akan dilengkapi otomatis.
+
+` + "```ts" + `
+// Contoh panggilan dari backend/admin panel __APP_NAME__
+const res = await fetch("__SSO_ORIGIN__/api/v1/auth/sso/pegawai", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer " + adminAccessToken,
+  },
+  body: JSON.stringify({
+    clientId: "__CLIENT_ID__",
+    email: "pegawai.baru@bp3kpsumatera2.com",
+    fullName: "Budi Santoso",
+    nip: "199001012019031001", // opsional
+    jabatan: "Pranata Komputer Ahli Pertama", // opsional
+    // golongan, nik, phone, gelarDepan, gelarBelakang, alamat -> semua opsional
+  }),
+});
+const data = await res.json();
+// 201 Created (user baru) / 200 OK (user sudah ada):
+// { ok: true, created: true, defaultPassword: "balaisumut", profileComplete: false, user: {...}, pegawai: {...}, membership: {...} }
+` + "```" + `
+
+- **Kode Error Penting**: ` + "`401`" + ` (token invalid/expired), ` + "`403`" + ` (bukan admin **__APP_NAME__**), ` + "`400`" + ` (email/nama tidak valid), ` + "`409`" + ` (duplikasi NIP/NIK dengan pegawai lain).
 
 ---
 
