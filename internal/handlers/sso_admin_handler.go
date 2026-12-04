@@ -106,7 +106,7 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		nonce = csrf[:16]
 	}
 	setAccountPortalPageHeaders(c)
-	c.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data: https:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	c.Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; img-src 'self' data: https:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	pegawaiTotal := len(users)
 	pegawaiLengkap := 0
 	var incompletePreview []repository.SSOAdminUser
@@ -343,7 +343,11 @@ func (h *BrowserSSOHandler) AdminSSOSaveMembership(c *fiber.Ctx) error {
 	if !ok {
 		return nil
 	}
+	isFetch := c.Get("X-Requested-With") == "fetch" || strings.Contains(c.Get("Accept"), "application/json")
 	if !verifyAdminCSRF(c) {
+		if isFetch {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"ok": false, "error": "Sesi form kedaluwarsa, muat ulang halaman."})
+		}
 		return c.Redirect("/admin/sso?tab=users&err="+url.QueryEscape("Sesi form kedaluwarsa, silakan coba lagi."), fiber.StatusSeeOther)
 	}
 
@@ -354,10 +358,19 @@ func (h *BrowserSSOHandler) AdminSSOSaveMembership(c *fiber.Ctx) error {
 	search := strings.TrimSpace(c.FormValue("q"))
 
 	if userID == "" || appID == "" {
+		if isFetch {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"ok": false, "error": "Pengguna dan aplikasi wajib dipilih."})
+		}
 		return c.Redirect("/admin/sso?tab=users&err="+url.QueryEscape("Pengguna dan aplikasi wajib dipilih."), fiber.StatusSeeOther)
 	}
 	if err := h.adminRepo.UpsertMembership(c.UserContext(), userID, appID, role, status); err != nil {
+		if isFetch {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"ok": false, "error": "Gagal memperbarui akses pengguna."})
+		}
 		return c.Redirect("/admin/sso?tab=users&q="+url.QueryEscape(search)+"&err="+url.QueryEscape("Gagal memperbarui akses pengguna."), fiber.StatusSeeOther)
+	}
+	if isFetch {
+		return c.JSON(fiber.Map{"ok": true, "role": role, "status": status})
 	}
 	return c.Redirect("/admin/sso?tab=users&q="+url.QueryEscape(search)+"&msg="+url.QueryEscape("Akses & role pengguna berhasil diperbarui."), fiber.StatusSeeOther)
 }
@@ -985,6 +998,20 @@ tr:hover td{background:#f8fafc}
 .inline-form select{width:auto;margin:0;padding:4px 8px;font-size:12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
 .mem-list{display:flex;flex-direction:column;gap:8px}
 .mem-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--v2-line)}
+.role-tap-section{margin-top:18px;padding-top:16px;border-top:1px solid var(--v2-line)}
+.role-tap-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.role-tap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.role-tap-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--v2-line);border-radius:10px;background:#f8fafc;transition:border-color .15s,background .15s}
+.role-tap-card.is-saving{opacity:.65;pointer-events:none}
+.role-tap-seg{display:inline-flex;padding:2px;background:#e2e8f0;border-radius:7px;gap:2px;flex-shrink:0}
+.role-tap-seg button{border:0;background:transparent;padding:4px 9px;border-radius:5px;font:inherit;font-size:11.5px;font-weight:600;color:#475569;cursor:pointer;transition:background .12s,color .12s}
+.role-tap-seg button:hover{color:var(--v2-ink)}
+.role-tap-seg button.active-off{background:#fff;color:var(--v2-danger);box-shadow:0 1px 2px rgba(15,23,42,.1)}
+.role-tap-seg button.active-user{background:#fff;color:var(--v2-ok);box-shadow:0 1px 2px rgba(15,23,42,.1)}
+.role-tap-seg button.active-admin{background:var(--v2-teal);color:#fff;box-shadow:0 1px 2px rgba(11,93,120,.2)}
+.role-toast{font-size:11.5px;font-weight:600;color:var(--v2-ok);opacity:0;transition:opacity .18s}
+.role-toast.show{opacity:1}
+.role-toast.err{color:var(--v2-danger)}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:12px 16px}
 .form-grid .full{grid-column:1/-1}
 .form-grid label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin:0 0 5px}
@@ -1889,7 +1916,6 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
           data-phone="{{.Phone}}"
           data-alamat="{{.Alamat}}"
           data-status="{{if $isComplete}}Lengkap{{else}}Belum Lengkap{{end}}">Detail</button>
-        <button type="button" class="button secondary sm" data-open-modal="modal-role-{{$uid}}">Atur Role</button>
         <button type="button" class="button secondary sm" data-open-modal="modal-edit-{{$uid}}">Edit</button>
         <form method="post" action="/admin/sso/users/delete" class="inline-form" data-confirm="Pengguna {{.FullName}} ({{.Email}}) akan dihapus. Lanjutkan?" data-confirm-title="Hapus Pengguna" data-confirm-cta="Ya, Hapus">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -1906,7 +1932,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   {{range .Users}}
   {{if not .IsDeleted}}
   {{$uid := .ID}}
-  <dialog id="modal-edit-{{$uid}}" class="sso-modal" aria-labelledby="modal-edit-title-{{$uid}}">
+  <dialog id="modal-edit-{{$uid}}" class="sso-modal sso-modal-lg" aria-labelledby="modal-edit-title-{{$uid}}">
     <div class="modal-head">
       <div>
         <h3 id="modal-edit-title-{{$uid}}">Edit Pengguna — {{.FullName}}</h3>
@@ -1926,9 +1952,42 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         <div><label>Password Baru (opsional, min 8 char)</label><input name="new_password" type="password" minlength="8" placeholder="Kosongkan jika tidak ganti"></div>
         <div class="full" style="display:flex;gap:.5rem;justify-content:flex-end">
           <button type="button" class="button secondary sm" data-close-modal="modal-edit-{{$uid}}">Batal</button>
-          <button class="button sm" type="submit">Simpan Perubahan</button>
+          <button class="button sm" type="submit">Simpan Profil</button>
         </div>
       </form>
+
+      <div class="role-tap-section">
+        <div class="role-tap-head">
+          <div>
+            <strong style="font-size:13.5px;display:block">Atur Role &amp; Akses Aplikasi</strong>
+            <span class="muted" style="font-size:12px">Tap langsung untuk mengundang, join, atau ubah role — tersimpan otomatis.</span>
+          </div>
+          <span class="role-toast" data-role-toast="{{$uid}}">Tersimpan</span>
+        </div>
+        <div class="role-tap-grid" data-csrf="{{$.CSRF}}" data-uid="{{$uid}}">
+          {{range .Memberships}}
+          {{$isPrivate := eq .AccessPolicy "RESTRICTED"}}
+          {{$notInvited := and $isPrivate (ne .Status "approved")}}
+          <div class="role-tap-card" data-app-id="{{.ApplicationID}}" data-app-name="{{.ApplicationName}}" data-policy="{{.AccessPolicy}}">
+            <div style="min-width:0">
+              <div style="font-size:13px;font-weight:600;color:var(--v2-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{.ApplicationName}}</div>
+              <div style="font-size:11px;color:var(--v2-muted)">{{if $isPrivate}}Private · Invite Only{{else}}Publik{{end}}</div>
+            </div>
+            <div class="role-tap-seg" role="group" aria-label="Role {{.ApplicationName}}">
+              {{if $isPrivate}}
+              <button type="button" class="role-tap-btn {{if $notInvited}}active-off{{end}}" data-role="user" data-status="disabled">Off</button>
+              <button type="button" class="role-tap-btn {{if and (not $notInvited) (ne .Role "admin")}}active-user{{end}}" data-role="user" data-status="approved">Join</button>
+              <button type="button" class="role-tap-btn {{if and (not $notInvited) (eq .Role "admin")}}active-admin{{end}}" data-role="admin" data-status="approved">Admin</button>
+              {{else}}
+              <button type="button" class="role-tap-btn {{if ne .Role "admin"}}active-user{{end}}" data-role="user" data-status="approved">User</button>
+              <button type="button" class="role-tap-btn {{if eq .Role "admin"}}active-admin{{end}}" data-role="admin" data-status="approved">Admin</button>
+              {{end}}
+            </div>
+          </div>
+          {{end}}
+        </div>
+      </div>
+
       <div style="margin-top:16px;padding:12px 14px;border:1px dashed #fecaca;border-radius:10px;background:#fef2f2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
         <span style="font-size:12.5px;color:#7f1d1d">Reset password pengguna ke default <code>balaisumut</code>.</span>
         <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Password untuk akun {{.Email}} akan direset menjadi balaisumut. Lanjutkan?" data-confirm-title="Reset Password Pengguna" data-confirm-cta="Ya, Reset Password">
@@ -1938,46 +1997,6 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
           <input type="hidden" name="filter" value="{{$.Filter}}">
           <button class="button btn-danger sm" type="submit">Reset PW</button>
         </form>
-      </div>
-    </div>
-  </dialog>
-  <dialog id="modal-role-{{$uid}}" class="sso-modal" aria-labelledby="modal-role-title-{{$uid}}">
-    <div class="modal-head">
-      <div>
-        <h3 id="modal-role-title-{{$uid}}">Role Aplikasi — {{.FullName}}</h3>
-        <div class="muted" style="font-size:.78rem">{{.Email}}</div>
-      </div>
-      <button type="button" class="modal-close" data-close-modal="modal-role-{{$uid}}" aria-label="Tutup">&times;</button>
-    </div>
-    <div class="modal-body">
-      <div class="mem-list">
-        {{range .Memberships}}
-        <form method="post" action="/admin/sso/memberships" class="mem-row">
-          <input type="hidden" name="csrf" value="{{$.CSRF}}">
-          <input type="hidden" name="app_user_id" value="{{$uid}}">
-          <input type="hidden" name="application_id" value="{{.ApplicationID}}">
-          {{if ne .AccessPolicy "RESTRICTED"}}<input type="hidden" name="status" value="approved">{{end}}
-          <input type="hidden" name="q" value="{{$.Search}}">
-          <span>
-            <strong>{{.ApplicationName}}</strong>
-            {{if eq .AccessPolicy "RESTRICTED"}}<span class="pill">Private</span>{{end}}
-            {{if and (eq .AccessPolicy "RESTRICTED") (ne .Status "approved")}}<span class="pill disabled">Belum Diundang</span>{{else if eq .Role "admin"}}<span class="pill admin">admin</span>{{else}}<span class="pill approved">user</span>{{end}}
-          </span>
-          <span class="inline-form">
-            {{if eq .AccessPolicy "RESTRICTED"}}
-            <select name="status" aria-label="Status Undangan">
-              <option value="disabled" {{if ne .Status "approved"}}selected{{end}}>Tidak Diundang</option>
-              <option value="approved" {{if eq .Status "approved"}}selected{{end}}>Diundang</option>
-            </select>
-            {{end}}
-            <select name="role" aria-label="Role">
-              <option value="user" {{if eq .Role "user"}}selected{{end}}>user</option>
-              <option value="admin" {{if eq .Role "admin"}}selected{{end}}>admin</option>
-            </select>
-            <button class="button sm" type="submit">Simpan</button>
-          </span>
-        </form>
-        {{end}}
       </div>
     </div>
   </dialog>
@@ -2514,6 +2533,78 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         }
       });
     }
+  })();
+  (function(){
+    var toastTimer = {};
+    function showToast(uid, msg, isErr){
+      var el = document.querySelector('[data-role-toast="' + uid + '"]');
+      if(!el) return;
+      el.textContent = msg;
+      el.className = 'role-toast show' + (isErr ? ' err' : '');
+      clearTimeout(toastTimer[uid]);
+      toastTimer[uid] = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+    }
+    Array.prototype.slice.call(document.querySelectorAll('.role-tap-btn')).forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var card = btn.closest('.role-tap-card');
+        var grid = btn.closest('.role-tap-grid');
+        if(!card || !grid) return;
+        var uid = grid.getAttribute('data-uid') || '';
+        var csrf = grid.getAttribute('data-csrf') || '';
+        var appId = card.getAttribute('data-app-id') || '';
+        var appName = card.getAttribute('data-app-name') || '';
+        var role = btn.getAttribute('data-role') || 'user';
+        var status = btn.getAttribute('data-status') || 'approved';
+        card.classList.add('is-saving');
+        var body = new URLSearchParams();
+        body.set('csrf', csrf);
+        body.set('app_user_id', uid);
+        body.set('application_id', appId);
+        body.set('role', role);
+        body.set('status', status);
+        fetch('/admin/sso/memberships', {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: body.toString(),
+          credentials: 'same-origin'
+        }).then(function(res){
+          return res.json().catch(function(){ return { ok: res.ok }; }).then(function(data){
+            card.classList.remove('is-saving');
+            if(!res.ok || !data.ok){
+              showToast(uid, (data && data.error) || 'Gagal menyimpan', true);
+              return;
+            }
+            Array.prototype.slice.call(card.querySelectorAll('.role-tap-btn')).forEach(function(b){
+              b.classList.remove('active-off', 'active-user', 'active-admin');
+            });
+            if(status !== 'approved'){
+              btn.classList.add('active-off');
+            } else if(role === 'admin'){
+              btn.classList.add('active-admin');
+            } else {
+              btn.classList.add('active-user');
+            }
+            var detailBtn = document.querySelector('.pegawai-detail-btn[data-uid="' + uid + '"][data-roles]');
+            if(detailBtn){
+              try {
+                var arr = JSON.parse(detailBtn.getAttribute('data-roles') || '[]');
+                for(var i = 0; i < arr.length; i++){
+                  if(arr[i].n === appName){
+                    arr[i].r = role;
+                    arr[i].s = status;
+                  }
+                }
+                detailBtn.setAttribute('data-roles', JSON.stringify(arr));
+              } catch(e){}
+            }
+            showToast(uid, 'Tersimpan · ' + appName, false);
+          });
+        }).catch(function(){
+          card.classList.remove('is-saving');
+          showToast(uid, 'Koneksi gagal', true);
+        });
+      });
+    });
   })();
 })();
 </script>
