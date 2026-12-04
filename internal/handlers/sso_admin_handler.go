@@ -108,14 +108,27 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 	c.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data: https:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	pegawaiTotal := len(users)
 	pegawaiLengkap := 0
+	var incompletePreview []repository.SSOAdminUser
 	for _, u := range users {
 		if strings.TrimSpace(u.FullName) != "" &&
 			strings.TrimSpace(u.Golongan) != "" &&
 			(strings.TrimSpace(u.NIP) != "" || strings.TrimSpace(u.NIK) != "") {
 			pegawaiLengkap++
+		} else if !u.IsDeleted && len(incompletePreview) < 5 {
+			incompletePreview = append(incompletePreview, u)
 		}
 	}
 	pegawaiBelumLengkap := pegawaiTotal - pegawaiLengkap
+	pegawaiPercent := 0
+	if pegawaiTotal > 0 {
+		pegawaiPercent = (pegawaiLengkap * 100) / pegawaiTotal
+	}
+	ssoAdminCount := 0
+	for _, u := range users {
+		if u.IsSSOAdmin && !u.IsDeleted {
+			ssoAdminCount++
+		}
+	}
 
 	appsTotal := len(apps)
 	appsActive := 0
@@ -148,10 +161,13 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		DocsMarkdown        string
 		Apps                []appRow
 		Users               []repository.SSOAdminUser
+		IncompletePreview   []repository.SSOAdminUser
 		JabatanOptions      []string
 		PegawaiTotal        int
 		PegawaiLengkap      int
 		PegawaiBelumLengkap int
+		PegawaiPercent      int
+		SSOAdminCount       int
 		AppsTotal           int
 		AppsActive          int
 		AppsInactive        int
@@ -170,10 +186,13 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 		DocsMarkdown:        buildSSOIntegrationMarkdown(ssoOrigin),
 		Apps:                appRows,
 		Users:               users,
+		IncompletePreview:   incompletePreview,
 		JabatanOptions:      jabatanOptions,
 		PegawaiTotal:        pegawaiTotal,
 		PegawaiLengkap:      pegawaiLengkap,
 		PegawaiBelumLengkap: pegawaiBelumLengkap,
+		PegawaiPercent:      pegawaiPercent,
+		SSOAdminCount:       ssoAdminCount,
 		AppsTotal:           appsTotal,
 		AppsActive:          appsActive,
 		AppsInactive:        appsInactive,
@@ -811,6 +830,8 @@ func verifyAdminCSRF(c *fiber.Ctx) bool {
 
 func normalizeAdminTab(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "apps":
+		return "apps"
 	case "users":
 		return "users"
 	case "pegawai":
@@ -818,7 +839,7 @@ func normalizeAdminTab(raw string) string {
 	case "docs", "documentation":
 		return "docs"
 	default:
-		return "apps"
+		return "dashboard"
 	}
 }
 
@@ -841,109 +862,147 @@ func splitTrimmedCSV(raw string) []string {
 }
 
 const ssoAdminStyles = accountPortalStyles + `
-.tabs-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1.5rem}
-.tabs{display:inline-flex;gap:.35rem;padding:.3rem;border:1px solid var(--line);border-radius:.75rem;background:#fff}
-.tab-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
-.tab{padding:.5rem 1rem;border-radius:.55rem;text-decoration:none;font-size:.86rem;font-weight:600;color:var(--muted)}
-.tab.active{background:var(--accent);color:#fff}
-.alert{padding:.8rem 1rem;border-radius:.75rem;margin-bottom:1.25rem;font-size:.88rem;font-weight:600}
+:root{--v2-bg:#f8fafc;--v2-surface:#ffffff;--v2-ink:#0f172a;--v2-muted:#64748b;--v2-line:#e2e8f0;--v2-teal:#0b5d78;--v2-teal-soft:#e0f2fe;--v2-ok:#059669;--v2-ok-bg:#ecfdf5;--v2-warn:#d97706;--v2-warn-bg:#fffbeb;--v2-danger:#dc2626;--v2-danger-bg:#fef2f2}
+body{margin:0;background:var(--v2-bg);color:var(--v2-ink);min-height:100vh}
+.v2-layout{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+.v2-sidebar{background:#fff;color:#475569;border-right:1px solid var(--v2-line);padding:18px 14px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.v2-brand{display:flex;align-items:center;gap:11px;padding:4px 8px 14px;border-bottom:1px solid #f1f5f9;text-decoration:none}
+.v2-brand-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--v2-teal),#08475c);color:#fff;font-weight:800;font-size:11.5px;display:grid;place-items:center;letter-spacing:.04em;flex-shrink:0;box-shadow:0 1px 2px rgba(11,93,120,.22)}
+.v2-brand-name{color:var(--v2-ink);font-weight:700;font-size:14px;line-height:1.2;letter-spacing:-.01em}
+.v2-brand-sub{color:var(--v2-muted);font-size:11px;margin-top:1px}
+.v2-nav-group{display:flex;flex-direction:column;gap:16px}
+.v2-nav-label{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;padding:0 10px 6px}
+.v2-nav{display:flex;flex-direction:column;gap:3px}
+.v2-nav-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid transparent;background:transparent;color:#475569;font:inherit;font-size:13px;font-weight:500;padding:8px 10px;border-radius:8px;cursor:pointer;text-decoration:none;transition:background .14s,color .14s,border-color .14s}
+.v2-nav-item-left{display:flex;align-items:center;gap:10px;min-width:0}
+.v2-nav-icon{width:16px;height:16px;flex-shrink:0;color:#94a3b8;transition:color .14s}
+.v2-nav-item:hover{background:#f1f5f9;color:var(--v2-ink)}
+.v2-nav-item:hover .v2-nav-icon{color:#475569}
+.v2-nav-item.active{background:#f0f9ff;border-color:#bae6fd;color:var(--v2-teal);font-weight:600}
+.v2-nav-item.active .v2-nav-icon{color:var(--v2-teal)}
+.v2-nav-badge{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#475569;flex-shrink:0}
+.v2-nav-item.active .v2-nav-badge{background:#e0f2fe;color:var(--v2-teal)}
+.v2-sidebar-footer{margin-top:auto;border-top:1px solid #f1f5f9;padding-top:14px;display:flex;flex-direction:column;gap:8px}
+.v2-admin-box{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid var(--v2-line)}
+.v2-admin-avatar{width:30px;height:30px;border-radius:999px;background:#e0f2fe;color:var(--v2-teal);border:1px solid #bae6fd;display:grid;place-items:center;font-weight:700;font-size:12px;flex-shrink:0}
+.v2-footer-actions{display:grid;grid-template-columns:1fr auto;gap:6px}
+.v2-back-btn{border:1px solid var(--v2-line);background:#fff;color:#334155;border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .14s,border-color .14s}
+.v2-back-btn:hover{background:#f8fafc;border-color:#cbd5e1;color:var(--v2-ink)}
+.v2-content-wrap{display:flex;flex-direction:column;min-width:0}
+.v2-topbar{height:56px;background:var(--v2-surface);border-bottom:1px solid var(--v2-line);padding:0 28px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:20}
+.v2-crumb{font-size:13px;color:var(--v2-muted);display:flex;align-items:center;gap:8px}
+.v2-crumb strong{color:var(--v2-ink);font-weight:600}
+.v2-env-pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--v2-ok);background:var(--v2-ok-bg);border:1px solid #a7f3d0;padding:3px 10px;border-radius:999px}
+.v2-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.v2-main{padding:24px 28px 48px;max-width:1320px;width:100%}
+.page-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
+.page-head h1{margin:0;font-size:22px;font-weight:750;letter-spacing:-.02em}
+.page-head .lead{margin:3px 0 0;font-size:13px;color:var(--v2-muted)}
+.tab-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:8px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:var(--v2-teal);color:#fff;text-decoration:none;transition:.15s}
+.button:hover{background:#08475c}
+.button.secondary{background:#fff;color:var(--v2-ink);border-color:#cbd5e1}
+.button.secondary:hover{background:#f8fafc}
+.button.sm{padding:6px 11px;font-size:12px;border-radius:7px}
+.button.btn-danger{background:#fff;color:var(--v2-danger);border-color:#fecaca}
+.button.btn-danger:hover{background:var(--v2-danger-bg)}
+.alert{padding:11px 14px;border-radius:10px;margin-bottom:16px;font-size:13px;font-weight:600}
 .alert.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
 .alert.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
-.panel-box{padding:1.5rem;border:1px solid var(--line);border-radius:1rem;background:#fff;box-shadow:var(--shadow);margin-bottom:1.5rem}
-.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.85rem 1rem}
-.form-grid .full{grid-column:1/-1}
-.form-grid label{margin-top:0}
-select,textarea{width:100%;margin-top:.35rem;padding:.65rem .8rem;border:1px solid #cbd5e1;border-radius:.55rem;font:inherit;font-size:.9rem;background:#fff}
-.check-row{display:flex;align-items:center;gap:.5rem;margin-top:.5rem;font-size:.88rem;font-weight:600}
-.check-row input{width:auto;margin:0}
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:12px;overflow:hidden;margin-bottom:20px}
+.kpi{padding:16px 20px;border-right:1px solid var(--v2-line)}
+.kpi:last-child{border-right:0}
+.kpi-label{font-size:11.5px;font-weight:600;color:var(--v2-muted)}
+.kpi-val{font-size:24px;font-weight:800;margin-top:4px;letter-spacing:-.02em;color:var(--v2-ink)}
+.kpi-val.ok{color:var(--v2-ok)}
+.kpi-val.warn{color:var(--v2-warn)}
+.kpi-val.danger{color:var(--v2-danger)}
+.kpi-sub{font-size:12px;color:var(--v2-muted);margin-top:2px}
+.apps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.app-card{background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;transition:border-color .15s,transform .15s}
+.app-card:hover{border-color:#94a3b8;transform:translateY(-1px)}
+.app-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.app-id{display:flex;align-items:center;gap:11px;min-width:0}
+.app-logo{width:40px;height:40px;border-radius:10px;object-fit:contain;background:#f8fafc;border:1px solid var(--v2-line);padding:4px;flex-shrink:0}
+.app-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;font-weight:600;font-size:11px;background:#f1f5f9;color:#334155;border:1px solid var(--v2-line)}
+.tag.ok{background:var(--v2-ok-bg);color:var(--v2-ok);border-color:#a7f3d0}
+.tag.warn{background:var(--v2-warn-bg);color:var(--v2-warn);border-color:#fde68a}
+.tag.danger{background:var(--v2-danger-bg);color:var(--v2-danger);border-color:#fecaca}
+.tag.info{background:#f0f9ff;color:var(--v2-teal);border-color:#bae6fd}
+.app-foot{border-top:1px solid var(--v2-line);padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
+.code-chip{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--v2-muted);background:#f8fafc;padding:2px 7px;border-radius:5px;border:1px solid var(--v2-line)}
+.panel-box{background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:12px;overflow:hidden;margin-bottom:18px}
+.toolbar{padding:12px 16px;border-bottom:1px solid var(--v2-line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#fff}
+.search-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
+.search-bar input{margin:0;width:min(300px,100%);border:1px solid #cbd5e1;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px}
+.search-bar select{width:auto;margin:0;border:1px solid #cbd5e1;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;background:#fff}
+.bulk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #bae6fd;background:#f0f9ff}
+.bulk-bar select{width:auto;margin:0;padding:5px 8px;font-size:12.5px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
+.bulk-bar[hidden]{display:none}
+.bulk-count{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:var(--v2-teal);color:#fff;font-size:11.5px;font-weight:700}
+.bulk-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bulk-fields[hidden]{display:none}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.86rem}
-th,td{padding:.75rem .65rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.pill{display:inline-flex;align-items:center;padding:.18rem .55rem;border-radius:999px;font-size:.72rem;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:10px 16px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--v2-muted);background:#f8fafc;border-bottom:1px solid var(--v2-line)}
+td{padding:12px 16px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#f8fafc}
+.users-table td{vertical-align:middle}
+.row-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;white-space:nowrap}
+.select-col{display:none;width:2.5rem;text-align:center}
+#users-section.select-mode .select-col{display:table-cell}
+.pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
 .pill.approved{background:#ecfdf5;color:#047857}
 .pill.pending{background:#fffbeb;color:#b45309}
 .pill.rejected,.pill.disabled{background:#fef2f2;color:#b91c1c}
 .pill.admin{background:#e0f2fe;color:#0369a1}
-.inline-form{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
-.inline-form select{width:auto;margin-top:0;padding:.35rem .55rem;font-size:.78rem}
-.mem-list{display:flex;flex-direction:column;gap:.45rem}
-.mem-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.4rem .6rem;border-radius:.5rem;background:#f8fafc;border:1px solid var(--line)}
-.search-bar{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1rem;align-items:center}
-.search-bar input{margin-top:0;max-width:20rem}
-.search-bar select{width:auto;margin-top:0;padding:.6rem .75rem}
-.bulk-bar{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;padding:.8rem 1rem;margin-bottom:1rem;border:1px solid #bae6fd;border-radius:.75rem;background:#f0f9ff}
-.bulk-bar select{width:auto;margin-top:0;padding:.45rem .65rem;font-size:.82rem}
-.drawer{border:1px solid var(--line);border-radius:.85rem;background:#fff;margin-bottom:1rem;overflow:hidden}
-.drawer summary{padding:.9rem 1.25rem;font-weight:700;font-size:.92rem;cursor:pointer;background:#f8fafc;list-style:none;display:flex;align-items:center;justify-content:space-between}
-.drawer summary::-webkit-details-marker{display:none}
-.drawer-body{padding:1.25rem;border-top:1px solid var(--line)}
-.app-checks{display:flex;flex-wrap:wrap;gap:.6rem 1rem;margin-top:.35rem}
-.btn-danger{background:#dc2626;color:#fff}
-.btn-danger:hover{background:#b91c1c}
-.user-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.45rem}
-.edit-box{margin-top:.55rem;padding:.65rem;border:1px solid var(--line);border-radius:.6rem;background:#f8fafc}
-.edit-box input{margin-top:.25rem;padding:.45rem .6rem;font-size:.82rem}
-.edit-box label{margin-top:.45rem;font-size:.76rem}
-.select-col{display:none;width:2.5rem;text-align:center}
-#users-section.select-mode .select-col{display:table-cell}
-.bulk-bar[hidden]{display:none}
-.bulk-count{display:inline-flex;align-items:center;padding:.2rem .65rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.76rem;font-weight:700}
-.bulk-fields{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-.bulk-fields[hidden]{display:none}
-.sso-modal{border:1px solid var(--line);border-radius:1rem;padding:0;width:min(44rem,calc(100% - 2rem));max-height:calc(100vh - 2rem);box-shadow:0 24px 48px rgba(15,23,42,.22);background:#fff;margin:auto}
-.sso-modal.sso-modal-lg{width:min(56rem,calc(100% - 2rem))}
+.inline-form{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.inline-form select{width:auto;margin:0;padding:4px 8px;font-size:12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
+.mem-list{display:flex;flex-direction:column;gap:8px}
+.mem-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--v2-line)}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:12px 16px}
+.form-grid .full{grid-column:1/-1}
+.form-grid label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin:0 0 5px}
+.form-grid input,.form-grid select,.form-grid textarea{width:100%;margin:0;padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:var(--v2-ink)}
+.form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus{outline:none;border-color:var(--v2-teal);box-shadow:0 0 0 3px rgba(11,93,120,.12)}
+.check-row{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px;font-weight:600}
+.check-row input{width:auto;margin:0;accent-color:var(--v2-teal)}
+.sso-modal{border:1px solid var(--v2-line);border-radius:14px;padding:0;width:min(44rem,calc(100% - 2rem));max-height:calc(100vh - 2rem);box-shadow:0 24px 48px rgba(15,23,42,.22);background:#fff;margin:auto}
+.sso-modal.sso-modal-lg{width:min(54rem,calc(100% - 2rem))}
 .sso-modal::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
-.modal-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:1rem 1.25rem;border-bottom:1px solid var(--line);background:#f8fafc}
-.modal-head h3{margin:0;font-size:1rem;font-weight:700}
-.modal-close{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:.5rem;width:2rem;height:2rem;font-size:1.15rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.modal-close:hover{background:#f1f5f9;color:#0f172a}
-.modal-body{padding:1.25rem;overflow-y:auto;max-height:calc(100vh - 7rem)}
-.users-table td{vertical-align:middle}
-.row-actions{display:flex;gap:.35rem;justify-content:flex-end;align-items:center;white-space:nowrap}
-.topbar-inner{width:100%;max-width:none;padding:0 1.75rem}
-main{width:100%;max-width:none;padding:1.5rem 1.75rem 3rem}
-.admin-shell{display:grid;grid-template-columns:14.5rem minmax(0,1fr);gap:1.5rem;align-items:start}
-.admin-sidebar{position:sticky;top:5rem;min-height:calc(100vh - 6.75rem);display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:1rem;padding:1rem;box-shadow:var(--shadow)}
-.side-title{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:.2rem .65rem .65rem}
-.side-nav{display:flex;flex-direction:column;gap:.3rem}
-.side-link{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.62rem .8rem;border-radius:.65rem;text-decoration:none;font-size:.88rem;font-weight:600;color:var(--muted);transition:background .15s,color .15s}
-.side-link:hover{background:#f1f5f9;color:#0f172a}
-.side-link.active{background:var(--accent);color:#fff}
-.side-badge{font-size:.72rem;font-weight:700;padding:.12rem .48rem;border-radius:999px;background:rgba(15,23,42,.08);color:inherit}
-.side-link.active .side-badge{background:rgba(255,255,255,.22);color:#fff}
-.side-sep{border-top:1px solid var(--line);margin-top:auto;padding-top:.65rem}
-.admin-content{min-width:0}
-.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
-.page-head h1{margin:0}
-.doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15.5rem,1fr));gap:1rem;margin-bottom:1.25rem}
-.doc-step{padding:1.1rem 1.2rem;border:1px solid var(--line);border-radius:.85rem;background:#f8fafc;min-width:0;overflow-wrap:anywhere;word-break:break-word}
-.doc-step code{word-break:break-all;font-size:.78rem}
-.doc-step-num{display:inline-flex;align-items:center;justify-content:center;width:1.65rem;height:1.65rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.78rem;font-weight:700;margin-bottom:.55rem}
-.doc-step h3{margin:0 0 .35rem;font-size:.95rem}
-.doc-step p{margin:0;font-size:.83rem;color:var(--muted);line-height:1.45}
-.code-pre{margin:0;padding:1.1rem 1.25rem;border-radius:.85rem;background:#0f172a;color:#f8fafc;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.8rem;line-height:1.55;overflow-x:auto;white-space:pre-wrap;word-break:break-word;max-height:38rem;overflow-y:auto}
-.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1rem;margin-bottom:1.25rem}
-.stat-card{padding:1.1rem 1.25rem;border:1px solid var(--line);border-radius:1rem;background:#fff;box-shadow:var(--shadow)}
-.stat-card.ok{border-color:#a7f3d0;background:linear-gradient(135deg,#ecfdf5,#ffffff)}
-.stat-card.warn{border-color:#fde68a;background:linear-gradient(135deg,#fffbeb,#ffffff)}
-.stat-card.danger{border-color:#fecaca;background:linear-gradient(135deg,#fef2f2,#ffffff)}
-.stat-label{font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.stat-value{margin-top:.35rem;font-size:1.85rem;font-weight:800;line-height:1.1;color:var(--ink)}
-.stat-card.ok .stat-value{color:#047857}
-.stat-card.warn .stat-value{color:#b45309}
-.stat-card.danger .stat-value{color:#b91c1c}
-.stat-sub{margin-top:.25rem;font-size:.78rem;color:var(--muted)}
-.combo{position:relative;margin-top:.35rem}
-.combo input{margin-top:0;padding-right:2.2rem}
-.combo-arrow{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted);font-size:.75rem}
-.combo-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:13rem;overflow-y:auto;background:#fff;border:1px solid #cbd5e1;border-radius:.6rem;box-shadow:0 12px 24px rgba(15,23,42,.14);padding:.25rem}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--v2-line);background:#f8fafc}
+.modal-head h3{margin:0;font-size:15.5px;font-weight:700}
+.modal-close{border:1px solid var(--v2-line);background:#fff;color:var(--v2-muted);border-radius:8px;width:30px;height:30px;font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.modal-close:hover{background:#f1f5f9;color:var(--v2-ink)}
+.modal-body{padding:18px 20px;overflow-y:auto;max-height:calc(100vh - 7rem)}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px}
+.dash-card{background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.bar-track{width:100%;height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--v2-teal),#10b981);border-radius:999px}
+.dash-list{display:flex;flex-direction:column;gap:8px}
+.dash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9;font-size:13px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px}
+.detail-lbl{color:var(--v2-muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.detail-val{font-weight:600;margin-top:2px;color:var(--v2-ink);overflow-wrap:anywhere}
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:16px}
+.doc-step{padding:16px;border:1px solid var(--v2-line);border-radius:12px;background:#fff;min-width:0;overflow-wrap:anywhere}
+.doc-step code{word-break:break-all;font-size:12px}
+.doc-step-num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:var(--v2-teal);color:#fff;font-size:12px;font-weight:700;margin-bottom:8px}
+.doc-step h3{margin:0 0 4px;font-size:14px}
+.doc-step p{margin:0;font-size:12.5px;color:var(--v2-muted);line-height:1.45}
+.code-pre{margin:0;padding:16px 18px;border-radius:10px;background:#0f172a;color:#f8fafc;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12.5px;line-height:1.55;overflow-x:auto;white-space:pre-wrap;word-break:break-word;max-height:38rem;overflow-y:auto}
+.combo{position:relative}
+.combo input{padding-right:2.2rem}
+.combo-arrow{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--v2-muted);font-size:.75rem}
+.combo-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:13rem;overflow-y:auto;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 12px 24px rgba(15,23,42,.14);padding:4px}
 .combo-list.open{display:block}
-.combo-item{display:block;width:100%;text-align:left;padding:.45rem .65rem;border:0;border-radius:.4rem;background:transparent;font:inherit;font-size:.84rem;color:var(--ink);cursor:pointer}
-.combo-item:hover,.combo-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.combo-empty{padding:.55rem .7rem;font-size:.82rem;color:var(--muted)}
+.combo-item{display:block;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:13px;color:var(--v2-ink);cursor:pointer}
+.combo-item:hover,.combo-item.active{background:var(--v2-teal-soft);color:var(--v2-teal);font-weight:600}
+.combo-empty{padding:8px 10px;font-size:12px;color:var(--v2-muted)}
 input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
-@media(max-width:860px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:static;min-height:auto}.side-sep{margin:.85rem 0 .65rem;padding-top:0}}
+@media(max-width:860px){.v2-layout{grid-template-columns:1fr}.v2-sidebar{position:static;height:auto}.kpi{border-right:0;border-bottom:1px solid var(--v2-line)}.detail-grid{grid-template-columns:1fr}}
 `
 
 var presetJabatanOptions = []string{
@@ -1162,54 +1221,193 @@ func safeLogoSrc(raw string) template.URL {
 var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.FuncMap{
 	"safeLogoSrc":       safeLogoSrc,
 	"normalizeGolongan": normalizeGolongan,
-}).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Pusat SSO - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + ssoAdminStyles + `</style></head><body>` + accountPortalBrandHeader + `<div class="user-nav"><a class="button secondary sm" href="/">Portal Aplikasi</a><span class="user-chip"><span class="avatar" aria-hidden="true">A</span>{{.AdminName}}</span><a class="button secondary sm" href="/logout?portal=1&immediate=1">Keluar</a></div></div></header><main>
-<div class="admin-shell">
-  <aside class="admin-sidebar" aria-label="Menu Admin SSO">
-    <div class="side-title">Admin Pusat SSO</div>
-    <nav class="side-nav">
-      <a class="side-link {{if eq .Tab "apps"}}active{{end}}" href="/admin/sso?tab=apps"><span>Aplikasi &amp; Client SSO</span><span class="side-badge">{{len .Apps}}</span></a>
-      <a class="side-link {{if eq .Tab "users"}}active{{end}}" href="/admin/sso?tab=users"><span>Pengguna &amp; Role Admin</span></a>
-      <a class="side-link {{if eq .Tab "pegawai"}}active{{end}}" href="/admin/sso?tab=pegawai"><span>Master Data Pegawai</span></a>
-      <a class="side-link {{if eq .Tab "docs"}}active{{end}}" href="/admin/sso?tab=docs"><span>Documentation</span></a>
-    </nav>
-    <div class="side-sep"></div>
-    <nav class="side-nav" aria-label="Tautan Cepat">
-      <a class="side-link" href="/"><span>&larr; Portal Aplikasi</span></a>
-    </nav>
-  </aside>
-  <div class="admin-content">
-    <div class="page-head">
+}).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Pusat SSO - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + ssoAdminStyles + `</style></head><body>
+<div class="v2-layout">
+  <aside class="v2-sidebar" aria-label="Menu Admin SSO">
+    <a class="v2-brand" href="/admin/sso?tab=dashboard">
+      <div class="v2-brand-mark">PKP</div>
       <div>
-        {{if eq .Tab "apps"}}
-        <h1>Aplikasi &amp; Client SSO</h1>
-        <p class="lead">Kelola daftar website terhubung dan konfigurasi OAuth/SSO tanpa restart server.</p>
-        {{else if eq .Tab "pegawai"}}
-        <h1>Master Data Pegawai</h1>
-        <p class="lead">Kelola biodata kepegawaian terpusat (Nama Lengkap, NIP, NIK, Jabatan, Golongan, No. HP, Gelar, Alamat).</p>
-        {{else if eq .Tab "docs"}}
-        <h1>Documentation</h1>
-        <p class="lead">Panduan lengkap integrasi SSO &amp; Universal App Launcher — siap di-download sebagai <code>.md</code> untuk diberikan ke AI Assistant atau developer.</p>
-        {{else}}
-        <h1>Pengguna &amp; Role Admin</h1>
-        <p class="lead">Semua pengguna otomatis mendapat role User; atur role Admin per aplikasi di sini.</p>
+        <div class="v2-brand-name">SSO Balai</div>
+        <div class="v2-brand-sub">BP3KP Sumatera II</div>
+      </div>
+    </a>
+
+    <div class="v2-nav-group">
+      <div>
+        <div class="v2-nav-label">Console</div>
+        <nav class="v2-nav">
+          <a class="v2-nav-item {{if eq .Tab "dashboard"}}active{{end}}" href="/admin/sso?tab=dashboard">
+            <span class="v2-nav-item-left">
+              <svg class="v2-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+              <span>Dashboard</span>
+            </span>
+          </a>
+          <a class="v2-nav-item {{if eq .Tab "apps"}}active{{end}}" href="/admin/sso?tab=apps">
+            <span class="v2-nav-item-left">
+              <svg class="v2-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Aplikasi &amp; Client</span>
+            </span>
+            <span class="v2-nav-badge">{{len .Apps}}</span>
+          </a>
+          <a class="v2-nav-item {{if eq .Tab "users"}}active{{end}}" href="/admin/sso?tab=users">
+            <span class="v2-nav-item-left">
+              <svg class="v2-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Pengguna &amp; Role</span>
+            </span>
+            <span class="v2-nav-badge">{{.PegawaiTotal}}</span>
+          </a>
+          <a class="v2-nav-item {{if eq .Tab "pegawai"}}active{{end}}" href="/admin/sso?tab=pegawai">
+            <span class="v2-nav-item-left">
+              <svg class="v2-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg>
+              <span>Master Pegawai</span>
+            </span>
+            <span class="v2-nav-badge">{{.PegawaiLengkap}}/{{.PegawaiTotal}}</span>
+          </a>
+        </nav>
+      </div>
+
+      <div>
+        <div class="v2-nav-label">Referensi</div>
+        <nav class="v2-nav">
+          <a class="v2-nav-item {{if eq .Tab "docs"}}active{{end}}" href="/admin/sso?tab=docs">
+            <span class="v2-nav-item-left">
+              <svg class="v2-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              <span>Documentation</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+    </div>
+
+    <div class="v2-sidebar-footer">
+      <div class="v2-admin-box">
+        <div class="v2-admin-avatar" aria-hidden="true">A</div>
+        <div style="min-width:0">
+          <div style="color:var(--v2-ink);font-size:12.5px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{.AdminName}}</div>
+          <div style="color:var(--v2-muted);font-size:11px">Superadmin SSO</div>
+        </div>
+      </div>
+      <div class="v2-footer-actions">
+        <a class="v2-back-btn" href="/">&larr; Portal</a>
+        <a class="v2-back-btn" href="/logout?portal=1&immediate=1" style="color:var(--v2-danger)">Keluar</a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="v2-content-wrap">
+    <header class="v2-topbar">
+      <div class="v2-crumb">Admin Pusat SSO / <strong>{{if eq .Tab "dashboard"}}Dashboard{{else if eq .Tab "apps"}}Aplikasi &amp; Client SSO{{else if eq .Tab "pegawai"}}Master Data Pegawai{{else if eq .Tab "docs"}}Documentation{{else}}Pengguna &amp; Role Admin{{end}}</strong></div>
+      <span class="v2-env-pill"><span class="v2-dot"></span>BP3KP Sumatera II</span>
+    </header>
+
+    <main class="v2-main">
+      <div class="page-head">
+        <div>
+          {{if eq .Tab "dashboard"}}
+          <h1>Dashboard Ringkasan SSO</h1>
+          <p class="lead">Pantauan cepat ekosistem aplikasi, akun pengguna, dan kelengkapan data pegawai BP3KP Sumatera II.</p>
+          {{else if eq .Tab "apps"}}
+          <h1>Aplikasi &amp; Client SSO</h1>
+          <p class="lead">Kelola daftar website terhubung dan konfigurasi OAuth/SSO tanpa restart server.</p>
+          {{else if eq .Tab "pegawai"}}
+          <h1>Master Data Pegawai</h1>
+          <p class="lead">Kelola biodata kepegawaian terpusat (Nama Lengkap, NIP, NIK, Jabatan, Golongan, No. HP, Gelar, Alamat).</p>
+          {{else if eq .Tab "docs"}}
+          <h1>Documentation</h1>
+          <p class="lead">Panduan lengkap integrasi SSO &amp; Universal App Launcher — siap di-download sebagai <code>.md</code> untuk AI Assistant atau developer.</p>
+          {{else}}
+          <h1>Pengguna &amp; Role Admin</h1>
+          <p class="lead">Semua pengguna otomatis mendapat role User; atur role Admin per aplikasi di sini.</p>
+          {{end}}
+        </div>
+        {{if eq .Tab "dashboard"}}
+        <div class="tab-actions">
+          <a href="/admin/sso?tab=pegawai" class="button secondary">Lihat Pegawai</a>
+          <a href="/admin/sso?tab=apps" class="button">+ Kelola Aplikasi</a>
+        </div>
+        {{else if eq .Tab "apps"}}
+        <div class="tab-actions">
+          <button type="button" id="open-app-modal-btn" class="button">+ Tambah Aplikasi</button>
+        </div>
+        {{else if eq .Tab "users"}}
+        <div class="tab-actions">
+          <a href="/admin/sso/users/template.xlsx" class="button secondary sm">Download Template Excel</a>
+          <button type="button" id="open-bulk-import-btn" class="button secondary sm">Import Excel</button>
+          <button type="button" id="open-create-user-btn" class="button sm">+ Tambah User</button>
+        </div>
         {{end}}
       </div>
-      {{if eq .Tab "apps"}}
-      <div class="tab-actions">
-        <button type="button" id="open-app-modal-btn" class="button">+ Tambah / Perbarui Aplikasi SSO</button>
-      </div>
-      {{else if eq .Tab "users"}}
-      <div class="tab-actions">
-        <a href="/admin/sso/users/template.xlsx" class="button secondary sm">Download Template Excel</a>
-        <button type="button" id="open-bulk-import-btn" class="button secondary sm">Import Excel</button>
-        <button type="button" id="open-create-user-btn" class="button sm">+ Tambah User</button>
-      </div>
-      {{end}}
-    </div>
-    {{if .Message}}<div class="alert ok" role="status">{{.Message}}</div>{{end}}
-    {{if .Error}}<div class="alert err" role="alert">{{.Error}}</div>{{end}}
+      {{if .Message}}<div class="alert ok" role="status">{{.Message}}</div>{{end}}
+      {{if .Error}}<div class="alert err" role="alert">{{.Error}}</div>{{end}}
 
-{{if eq .Tab "apps"}}
+{{if eq .Tab "dashboard"}}
+<div class="kpi-strip">
+  <div class="kpi"><div class="kpi-label">Aplikasi Terhubung</div><div class="kpi-val">{{.AppsTotal}}</div><div class="kpi-sub">{{.AppsActive}} Aktif · {{.AppsPrivate}} Private</div></div>
+  <div class="kpi"><div class="kpi-label">Pengguna Aktif</div><div class="kpi-val">{{.PegawaiTotal}}</div><div class="kpi-sub">{{.SSOAdminCount}} Superadmin SSO</div></div>
+  <div class="kpi"><div class="kpi-label">Pegawai Lengkap</div><div class="kpi-val ok">{{.PegawaiLengkap}}</div><div class="kpi-sub">{{.PegawaiPercent}}% dari {{.PegawaiTotal}} pegawai</div></div>
+  <div class="kpi"><div class="kpi-label">Perlu Dilengkapi</div><div class="kpi-val warn">{{.PegawaiBelumLengkap}}</div><div class="kpi-sub">NIP/NIK atau Golongan kosong</div></div>
+</div>
+
+<div class="dash-grid">
+  <div class="dash-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:14px">Progres Kelengkapan Data Pegawai</strong>
+      <span class="tag ok">{{.PegawaiPercent}}% Lengkap</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" style="width:{{.PegawaiPercent}}%"></div></div>
+    <div class="dash-list">
+      <div class="dash-row"><span>Data Sudah Lengkap</span><strong>{{.PegawaiLengkap}} pegawai</strong></div>
+      <div class="dash-row"><span>Perlu Dilengkapi (NIP/NIK / Golongan)</span><strong style="color:var(--v2-warn)">{{.PegawaiBelumLengkap}} pegawai</strong></div>
+      <div class="dash-row"><span>Total Pegawai Terdaftar</span><strong>{{.PegawaiTotal}} pegawai</strong></div>
+    </div>
+  </div>
+
+  <div class="dash-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:14px">Status Aplikasi Terhubung</strong>
+      <a href="/admin/sso?tab=apps" class="button secondary sm">Lihat Semua &rarr;</a>
+    </div>
+    <div class="dash-list">
+      {{range $idx, $app := .Apps}}{{if lt $idx 5}}
+      <div class="dash-row">
+        <div><strong>{{$app.Name}}</strong> <span class="muted" style="font-size:12px">· {{if $app.Port}}FE :{{$app.Port}}{{else}}{{$app.Code}}{{end}}</span></div>
+        <div style="display:flex;gap:5px">
+          {{if eq $app.AccessPolicy "RESTRICTED"}}<span class="tag warn">Private</span>{{else}}<span class="tag ok">Publik</span>{{end}}
+          {{if $app.IsActive}}<span class="tag ok">Aktif</span>{{else}}<span class="tag danger">Nonaktif</span>{{end}}
+        </div>
+      </div>
+      {{end}}{{end}}
+      {{if not .Apps}}<div class="muted" style="font-size:12.5px">Belum ada aplikasi terdaftar.</div>{{end}}
+    </div>
+  </div>
+</div>
+
+<section class="panel-box">
+  <div class="toolbar">
+    <strong style="font-size:14px">Ringkasan Data Pegawai Belum Lengkap</strong>
+    <a href="/admin/sso?tab=pegawai" class="button secondary sm">Lihat Selengkapnya &rarr;</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Pegawai</th><th>NIP / NIK</th><th>Golongan</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead>
+      <tbody>
+        {{range .IncompletePreview}}
+        <tr>
+          <td><strong>{{.FullName}}</strong><div class="muted" style="font-size:12px">{{.Email}}</div></td>
+          <td>{{if .NIP}}{{.NIP}}{{else if .NIK}}{{.NIK}}{{else}}<span class="muted">Kosong</span>{{end}}</td>
+          <td>{{if .Golongan}}{{normalizeGolongan .Golongan}}{{else}}<span class="muted">Kosong</span>{{end}}</td>
+          <td><span class="tag warn">Belum Lengkap</span></td>
+          <td style="text-align:right"><a href="/admin/sso?tab=pegawai" class="button secondary sm">Lengkapi</a></td>
+        </tr>
+        {{end}}
+        {{if eq (len .IncompletePreview) 0}}
+        <tr><td colspan="5" class="muted" style="text-align:center;padding:18px">Semua data pegawai sudah lengkap.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{else if eq .Tab "apps"}}
 <dialog id="modal-app-form" class="sso-modal sso-modal-lg" aria-labelledby="modal-app-form-title">
   <div class="modal-head">
     <h3 id="modal-app-form-title">Tambah / Perbarui Aplikasi SSO</h3>
@@ -1248,110 +1446,76 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   </div>
 </dialog>
 
-<div class="stats-grid">
-  <div class="stat-card">
-    <div class="stat-label">Aplikasi Terdaftar</div>
-    <div class="stat-value">{{.AppsTotal}}</div>
-    <div class="stat-sub">Total client SSO terdaftar</div>
-  </div>
-  <div class="stat-card ok">
-    <div class="stat-label">Aktif</div>
-    <div class="stat-value">{{.AppsActive}}</div>
-    <div class="stat-sub">Siap digunakan di portal</div>
-  </div>
-  <div class="stat-card danger">
-    <div class="stat-label">Nonaktif</div>
-    <div class="stat-value">{{.AppsInactive}}</div>
-    <div class="stat-sub">Akses sedang dimatikan</div>
-  </div>
-  <div class="stat-card warn">
-    <div class="stat-label">Akses Private</div>
-    <div class="stat-value">{{.AppsPrivate}}</div>
-    <div class="stat-sub">Mode khusus undangan (Restricted)</div>
-  </div>
+<div class="kpi-strip">
+  <div class="kpi"><div class="kpi-label">Terdaftar</div><div class="kpi-val">{{.AppsTotal}}</div><div class="kpi-sub">Total client SSO</div></div>
+  <div class="kpi"><div class="kpi-label">Aktif</div><div class="kpi-val ok">{{.AppsActive}}</div><div class="kpi-sub">Siap di portal</div></div>
+  <div class="kpi"><div class="kpi-label">Nonaktif</div><div class="kpi-val danger">{{.AppsInactive}}</div><div class="kpi-sub">Sedang dimatikan</div></div>
+  <div class="kpi"><div class="kpi-label">Private Mode</div><div class="kpi-val warn">{{.AppsPrivate}}</div><div class="kpi-sub">Invite only</div></div>
 </div>
 
-<section class="panel-box">
-  <h2 style="margin-bottom:1rem">Daftar Aplikasi Terdaftar ({{len .Apps}})</h2>
-  <div class="table-wrap">
-    <table class="users-table">
-      <thead><tr><th>Aplikasi</th><th>Port (FE/BE)</th><th>Client ID</th><th>Redirect URIs</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead>
-      <tbody>
-        {{range .Apps}}
-        <tr>
-          <td>
-            <div style="display:flex;align-items:center;gap:.65rem">
-              <img src="{{safeLogoSrc .LogoURL}}" alt="" style="width:2.1rem;height:2.1rem;border-radius:.5rem;object-fit:contain;background:#f8fafc;border:1px solid var(--line);padding:.2rem;flex-shrink:0">
-              <div><strong>{{.Name}}</strong><div class="muted" style="font-size:.78rem">{{.Code}}{{if .LaunchURL}} · {{.LaunchURL}}{{end}}</div></div>
-            </div>
-          </td>
-          <td>
-            <div style="display:flex;gap:.3rem;flex-wrap:wrap">
-              {{if .Port}}<span class="pill" style="font-size:.72rem">FE: {{.Port}}</span>{{end}}
-              {{if .BackendPort}}<span class="pill" style="font-size:.72rem">BE: {{.BackendPort}}</span>{{end}}
-              {{if and (not .Port) (not .BackendPort)}}<span class="muted" style="font-size:.75rem">-</span>{{end}}
-            </div>
-          </td>
-          <td><code>{{.ClientID}}</code></td>
-          <td style="max-width:22rem;word-break:break-all;font-size:.78rem">{{.RedirectURIsCSV}}</td>
-          <td>{{if .IsActive}}<span class="pill approved">Aktif</span>{{else}}<span class="pill disabled">Nonaktif</span>{{end}} {{if eq .AccessPolicy "RESTRICTED"}}<span class="pill admin">Private</span>{{end}}</td>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="button secondary sm edit-app-btn"
-                data-code="{{.Code}}"
-                data-name="{{.Name}}"
-                data-client-id="{{.ClientID}}"
-                data-access-policy="{{.AccessPolicy}}"
-                data-launch-url="{{.LaunchURL}}"
-                data-redirect-uris="{{.RedirectURIsCSV}}"
-                data-logout-uris="{{.PostLogoutRedirectURIsCSV}}"
-                data-description="{{.Description}}"
-                data-logo-url="{{.LogoURL}}"
-                data-port="{{if .Port}}{{.Port}}{{end}}"
-                data-backend-port="{{if .BackendPort}}{{.BackendPort}}{{end}}"
-                data-active="{{.IsActive}}">Edit</button>
-              <form method="post" action="/admin/sso/apps/delete" class="inline-form">
-                <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                <input type="hidden" name="code" value="{{.Code}}">
-                <button class="button btn-danger sm" type="submit">Hapus</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
+<div class="apps-grid">
+  {{range .Apps}}
+  <div class="app-card">
+    <div class="app-top">
+      <div class="app-id">
+        <img class="app-logo" src="{{safeLogoSrc .LogoURL}}" alt="">
+        <div style="min-width:0">
+          <strong style="font-size:14.5px;display:block">{{.Name}}</strong>
+          <div class="muted" style="font-size:12px;word-break:break-all">{{if .LaunchURL}}{{.LaunchURL}}{{else}}{{.Code}}{{end}}</div>
+        </div>
+      </div>
+      {{if .IsActive}}<span class="tag ok">Aktif</span>{{else}}<span class="tag danger">Nonaktif</span>{{end}}
+    </div>
+    <div class="app-meta">
+      {{if .Port}}<span class="tag">FE: {{.Port}}</span>{{end}}
+      {{if .BackendPort}}<span class="tag">BE: {{.BackendPort}}</span>{{end}}
+      {{if eq .AccessPolicy "RESTRICTED"}}<span class="tag warn">Private</span>{{else}}<span class="tag ok">Publik</span>{{end}}
+    </div>
+    <div class="app-foot">
+      <span class="code-chip">{{.ClientID}}</span>
+      <div class="row-actions">
+        <button type="button" class="button secondary sm edit-app-btn"
+          data-code="{{.Code}}"
+          data-name="{{.Name}}"
+          data-client-id="{{.ClientID}}"
+          data-access-policy="{{.AccessPolicy}}"
+          data-launch-url="{{.LaunchURL}}"
+          data-redirect-uris="{{.RedirectURIsCSV}}"
+          data-logout-uris="{{.PostLogoutRedirectURIsCSV}}"
+          data-description="{{.Description}}"
+          data-logo-url="{{.LogoURL}}"
+          data-port="{{if .Port}}{{.Port}}{{end}}"
+          data-backend-port="{{if .BackendPort}}{{.BackendPort}}{{end}}"
+          data-active="{{.IsActive}}">Edit</button>
+        <form method="post" action="/admin/sso/apps/delete" class="inline-form" data-confirm="Aplikasi {{.Name}} ({{.Code}}) akan dihapus dari daftar SSO. Lanjutkan?" data-confirm-title="Hapus Aplikasi SSO" data-confirm-cta="Ya, Hapus">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="code" value="{{.Code}}">
+          <button class="button btn-danger sm" type="submit">Hapus</button>
+        </form>
+      </div>
+    </div>
   </div>
-</section>
+  {{end}}
+</div>
 {{else if eq .Tab "pegawai"}}
-<div class="stats-grid">
-  <div class="stat-card">
-    <div class="stat-label">Total Pegawai</div>
-    <div class="stat-value">{{.PegawaiTotal}}</div>
-    <div class="stat-sub">Sesuai filter aktif saat ini</div>
-  </div>
-  <div class="stat-card ok">
-    <div class="stat-label">Data Lengkap</div>
-    <div class="stat-value">{{.PegawaiLengkap}}</div>
-    <div class="stat-sub">Nama, NIP/NIK &amp; Golongan terisi</div>
-  </div>
-  <div class="stat-card warn">
-    <div class="stat-label">Belum Lengkap</div>
-    <div class="stat-value">{{.PegawaiBelumLengkap}}</div>
-    <div class="stat-sub">Perlu dilengkapi pegawai / admin</div>
-  </div>
+<div class="kpi-strip">
+  <div class="kpi"><div class="kpi-label">Total Pegawai</div><div class="kpi-val">{{.PegawaiTotal}}</div><div class="kpi-sub">Sesuai filter aktif</div></div>
+  <div class="kpi"><div class="kpi-label">Data Lengkap</div><div class="kpi-val ok">{{.PegawaiLengkap}}</div><div class="kpi-sub">Nama, NIP/NIK &amp; Golongan terisi</div></div>
+  <div class="kpi"><div class="kpi-label">Belum Lengkap</div><div class="kpi-val warn">{{.PegawaiBelumLengkap}}</div><div class="kpi-sub">Perlu dilengkapi pegawai / admin</div></div>
 </div>
 <section class="panel-box">
-  <form method="get" action="/admin/sso" class="search-bar" id="pegawai-search-form">
-    <input type="hidden" name="tab" value="pegawai">
-    <input id="pegawai-live-search" name="q" value="{{.Search}}" placeholder="Cari nama, NIP, NIK, jabatan, golongan..." autocomplete="off">
-    <select id="pegawai-status-filter" aria-label="Filter kelengkapan data">
-      <option value="all">Semua Status</option>
-      <option value="complete">Lengkap</option>
-      <option value="incomplete">Belum Lengkap</option>
-    </select>
-    <button type="button" id="pegawai-reset-btn" class="button secondary sm" hidden>Reset</button>
-  </form>
+  <div class="toolbar">
+    <form method="get" action="/admin/sso" class="search-bar" id="pegawai-search-form">
+      <input type="hidden" name="tab" value="pegawai">
+      <input id="pegawai-live-search" name="q" value="{{.Search}}" placeholder="Cari nama, NIP, NIK, jabatan, golongan..." autocomplete="off">
+      <select id="pegawai-status-filter" aria-label="Filter kelengkapan data">
+        <option value="all">Semua Status</option>
+        <option value="complete">Lengkap</option>
+        <option value="incomplete">Belum Lengkap</option>
+      </select>
+      <button type="button" id="pegawai-reset-btn" class="button secondary sm" hidden>Reset</button>
+    </form>
+  </div>
   <div class="table-wrap">
     <table class="users-table">
       <thead>
@@ -1392,6 +1556,17 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
           </td>
           <td>
             <div class="row-actions">
+              <button type="button" class="button secondary sm pegawai-detail-btn"
+                data-uid="{{$uid}}"
+                data-nama="{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}"
+                data-email="{{.Email}}"
+                data-nip="{{.NIP}}"
+                data-nik="{{.NIK}}"
+                data-jabatan="{{.Jabatan}}"
+                data-golongan="{{normalizeGolongan .Golongan}}"
+                data-phone="{{.Phone}}"
+                data-alamat="{{.Alamat}}"
+                data-status="{{if $isComplete}}Lengkap{{else}}Belum Lengkap{{end}}">Detail</button>
               <button type="button" class="button secondary sm" data-open-modal="modal-pegawai-{{$uid}}">Edit Pegawai</button>
             </div>
           </td>
@@ -1577,8 +1752,9 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 </dialog>
 
 <section id="users-section" class="panel-box">
-  <h2 style="margin-bottom:.75rem">Daftar Pengguna (<span id="visible-user-count">{{len .Users}}</span>)</h2>
-  <form id="user-filter-form" method="get" action="/admin/sso" class="search-bar">
+  <div class="toolbar">
+    <strong style="font-size:14px">Daftar Pengguna (<span id="visible-user-count">{{len .Users}}</span>)</strong>
+    <form id="user-filter-form" method="get" action="/admin/sso" class="search-bar">
     <input type="hidden" name="tab" value="users">
     <input id="live-search-input" name="q" value="{{.Search}}" placeholder="Cari nama, email, atau jabatan pegawai..." autocomplete="off">
     <select id="user-filter-select" name="filter" aria-label="Filter Status User">
@@ -1586,8 +1762,9 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <option value="deleted" {{if eq .Filter "deleted"}}selected{{end}}>User Terhapus</option>
       <option value="all" {{if eq .Filter "all"}}selected{{end}}>Semua User</option>
     </select>
-    <button type="button" id="toggle-select-btn" class="button secondary">Pilih</button>
-  </form>
+    <button type="button" id="toggle-select-btn" class="button secondary sm">Pilih</button>
+    </form>
+  </div>
 
   <form id="bulk-form" method="post" action="/admin/sso/users/bulk-action" class="bulk-bar" hidden>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -2180,8 +2357,68 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       });
     }
   })();
+  (function(){
+    var dlg = document.getElementById('modal-detail-pegawai');
+    if(!dlg) return;
+    var activeUid = '';
+    Array.prototype.slice.call(document.querySelectorAll('.pegawai-detail-btn')).forEach(function(btn){
+      btn.addEventListener('click', function(){
+        activeUid = btn.getAttribute('data-uid') || '';
+        document.getElementById('dt-nama').textContent = btn.getAttribute('data-nama') || '-';
+        document.getElementById('dt-email').textContent = btn.getAttribute('data-email') || '-';
+        document.getElementById('dt-nip').textContent = btn.getAttribute('data-nip') || '-';
+        document.getElementById('dt-nik').textContent = btn.getAttribute('data-nik') || '-';
+        document.getElementById('dt-jabatan').textContent = btn.getAttribute('data-jabatan') || '-';
+        document.getElementById('dt-golongan').textContent = btn.getAttribute('data-golongan') || '-';
+        document.getElementById('dt-hp').textContent = btn.getAttribute('data-phone') || '-';
+        document.getElementById('dt-alamat').textContent = btn.getAttribute('data-alamat') || '-';
+        var st = document.getElementById('dt-status');
+        var statusTxt = btn.getAttribute('data-status') || '-';
+        st.textContent = statusTxt;
+        st.className = 'tag ' + (statusTxt === 'Lengkap' ? 'ok' : 'warn');
+        if(dlg.showModal) dlg.showModal();
+      });
+    });
+    var editBtn = document.getElementById('dt-edit-btn');
+    if(editBtn){
+      editBtn.addEventListener('click', function(){
+        if(dlg.close) dlg.close();
+        if(activeUid){
+          var target = document.getElementById('modal-pegawai-' + activeUid);
+          if(target && target.showModal) target.showModal();
+        }
+      });
+    }
+  })();
 })();
 </script>
+<dialog id="modal-detail-pegawai" class="sso-modal" aria-labelledby="dt-nama">
+  <div class="modal-head">
+    <div>
+      <h3 id="dt-nama">Detail Pegawai</h3>
+      <div id="dt-email" class="muted" style="font-size:12px"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="dt-status" class="tag ok">Lengkap</span>
+      <button type="button" class="modal-close" data-close-modal="modal-detail-pegawai" aria-label="Tutup">&times;</button>
+    </div>
+  </div>
+  <div class="modal-body">
+    <div class="detail-grid">
+      <div><div class="detail-lbl">NIP</div><div id="dt-nip" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">NIK</div><div id="dt-nik" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">Jabatan</div><div id="dt-jabatan" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">Golongan</div><div id="dt-golongan" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">No. HP</div><div id="dt-hp" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">Alamat</div><div id="dt-alamat" class="detail-val">-</div></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--v2-line)">
+      <button type="button" class="button secondary sm" data-close-modal="modal-detail-pegawai">Tutup</button>
+      <button type="button" id="dt-edit-btn" class="button sm">Edit Pegawai</button>
+    </div>
+  </div>
+</dialog>
+    </main>
   </div>
 </div>
-</main></body></html>`))
+</body></html>`))
