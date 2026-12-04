@@ -393,6 +393,12 @@ editProfileUrl.searchParams.set("return_to", window.location.href);
 - Di halaman ` + "`__SSO_ORIGIN__/profile`" + `, user dapat mengubah **Nama Lengkap**, **No. HP**, **Alamat**, serta **Password Baru** secara aman (terikat ke sesi ` + "`sso_session`" + ` aktif), lalu otomatis dikembalikan ke ` + "`return_to`" + `.
 - Setelah user kembali ke **__APP_NAME__**, panggil ulang ` + "`GET __SSO_ORIGIN__/api/v1/auth/me`" + ` (dengan ` + "`Authorization: Bearer <accessToken>`" + `) agar nama, nomor HP, dan status ` + "`profileComplete`" + ` di UI langsung terbarui.
 
+### 6.4 Tambah Pegawai & Akun SSO dari Admin Aplikasi (` + "`POST /api/v1/auth/sso/pegawai`" + `)
+Jika Admin **__APP_NAME__** (role ` + "`admin`" + ` di aplikasi ini, meski bukan Superadmin SSO) perlu menambahkan pegawai baru sekaligus membuatkan akun SSO dari dalam **__APP_NAME__**:
+- Kirim ` + "`POST __SSO_ORIGIN__/api/v1/auth/sso/pegawai`" + ` dengan header ` + "`Authorization: Bearer <accessToken>`" + ` milik admin **__APP_NAME__**.
+- Field minimal: ` + "`clientId`" + ` (` + "`__CLIENT_ID__`" + `), ` + "`email`" + `, ` + "`fullName`" + `. Field opsional: ` + "`nip`" + `, ` + "`jabatan`" + `, ` + "`nik`" + `, ` + "`golongan`" + `, ` + "`phone`" + `, ` + "`gelarDepan`" + `, ` + "`gelarBelakang`" + `, ` + "`alamat`" + `.
+- **Password tidak perlu dikirim**: user baru otomatis dibuat dengan password default ` + "`balaisumut`" + ` dan langsung mendapat akses ` + "`user`" + ` (` + "`approved`" + `) ke **__APP_NAME__** (jika email sudah ada, password lama tidak ditimpa).
+
 ---
 
 ## 7. Checklist Verifikasi Integrasi (Definition of Done)

@@ -980,3 +980,94 @@ func (r *SSOAdminRepository) DeleteApplication(ctx context.Context, code string)
 	}
 	return clientID, nil
 }
+
+// FindActiveApplication looks up an active application by client_id or code.
+func (r *SSOAdminRepository) FindActiveApplication(ctx context.Context, clientIDOrCode string) (*SSOAdminApplication, error) {
+	if r == nil || r.pool == nil {
+		return nil, nil
+	}
+	needle := strings.TrimSpace(clientIDOrCode)
+	if needle == "" {
+		return nil, nil
+	}
+	var app SSOAdminApplication
+	err := r.pool.QueryRow(
+		ctx,
+		`SELECT
+			id::text,
+			code,
+			name,
+			is_active,
+			COALESCE(client_id, ''),
+			COALESCE(NULLIF(access_policy, ''), 'AUTO_USER'),
+			COALESCE(redirect_uris, '{}'),
+			COALESCE(post_logout_redirect_uris, '{}'),
+			COALESCE(launch_url, ''),
+			COALESCE(description, ''),
+			COALESCE(logo_url, ''),
+			port,
+			backend_port
+		 FROM public.applications
+		 WHERE is_active = TRUE
+		   AND (LOWER(COALESCE(client_id, '')) = LOWER($1) OR LOWER(code) = LOWER($1))
+		 LIMIT 1`,
+		needle,
+	).Scan(
+		&app.ID,
+		&app.Code,
+		&app.Name,
+		&app.IsActive,
+		&app.ClientID,
+		&app.AccessPolicy,
+		&app.RedirectURIs,
+		&app.PostLogoutRedirectURIs,
+		&app.LaunchURL,
+		&app.Description,
+		&app.LogoURL,
+		&app.Port,
+		&app.BackendPort,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &app, nil
+}
+
+// IsApplicationAdmin reports whether appUserID is a Superadmin SSO or an approved admin of applicationID.
+func (r *SSOAdminRepository) IsApplicationAdmin(ctx context.Context, appUserID string, applicationID string) (bool, error) {
+	if r == nil || r.pool == nil {
+		return false, nil
+	}
+	uid := strings.TrimSpace(appUserID)
+	appID := strings.TrimSpace(applicationID)
+	if uid == "" || appID == "" {
+		return false, nil
+	}
+	var allowed bool
+	err := r.pool.QueryRow(
+		ctx,
+		`SELECT EXISTS (
+			SELECT 1 FROM public.app_users u
+			WHERE u.id = $1::uuid
+			  AND u.deleted_at IS NULL
+			  AND COALESCE(u.is_sso_admin, false) = TRUE
+		) OR EXISTS (
+			SELECT 1 FROM public.app_memberships m
+			JOIN public.app_users u ON u.id = m.app_user_id AND u.deleted_at IS NULL
+			WHERE m.app_user_id = $1::uuid
+			  AND m.application_id = $2::uuid
+			  AND m.deleted_at IS NULL
+			  AND m.status = 'approved'
+			  AND LOWER(m.role) = 'admin'
+		)`,
+		uid,
+		appID,
+	).Scan(&allowed)
+	if err != nil {
+		return false, err
+	}
+	return allowed, nil
+}
