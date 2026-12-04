@@ -971,10 +971,15 @@ tr:hover td{background:#f8fafc}
 .select-col{display:none;width:2.5rem;text-align:center}
 #users-section.select-mode .select-col{display:flex;align-items:center}
 .dir-list{display:flex;flex-direction:column}
+.dir-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#f8fafc;border-bottom:1px solid var(--v2-line);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--v2-muted)}
 .dir-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-bottom:1px solid #f1f5f9;transition:background .12s}
 .dir-row:last-child{border-bottom:0}
 .dir-row:hover{background:#f8fafc}
 .dir-row[hidden]{display:none}
+.pegawai-grid{display:grid;grid-template-columns:minmax(220px,1.15fr) minmax(240px,1.4fr) 125px 165px;align-items:center;gap:12px}
+.pegawai-grid .dir-status{display:flex;justify-content:flex-start}
+.pegawai-grid .dir-right{justify-content:flex-end}
+@media(max-width:960px){.dir-head.pegawai-grid{display:none}.pegawai-grid{display:flex;flex-wrap:wrap;justify-content:space-between}}
 .dir-left{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 280px}
 .dir-avatar{width:36px;height:36px;border-radius:999px;background:#e0f2fe;color:var(--v2-teal);border:1px solid #bae6fd;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex-shrink:0}
 .dir-avatar.ok{background:#ecfdf5;color:var(--v2-ok);border-color:#a7f3d0}
@@ -1606,11 +1611,17 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     </div>
   </div>
   <div class="dir-list" id="pegawai-list">
+    <div class="dir-head pegawai-grid">
+      <div>Pegawai</div>
+      <div>Identitas &amp; Jabatan</div>
+      <div>Status</div>
+      <div style="text-align:right">Aksi</div>
+    </div>
     {{range .Users}}
     {{$uid := .ID}}
     {{$isComplete := and .FullName .Golongan (or .NIP .NIK)}}
-    <div class="dir-row" data-pegawai-row data-status="{{if $isComplete}}complete{{else}}incomplete{{end}}" data-search-text="{{.GelarDepan}} {{.FullName}} {{.GelarBelakang}} {{.Email}} {{.NIP}} {{.NIK}} {{.Jabatan}} {{normalizeGolongan .Golongan}} {{.Phone}} {{.Alamat}}">
-      <div class="dir-left" style="flex:0 1 280px">
+    <div class="dir-row pegawai-grid" data-pegawai-row data-status="{{if $isComplete}}complete{{else}}incomplete{{end}}" data-search-text="{{.GelarDepan}} {{.FullName}} {{.GelarBelakang}} {{.Email}} {{.NIP}} {{.NIK}} {{.Jabatan}} {{normalizeGolongan .Golongan}} {{.Phone}} {{.Alamat}}">
+      <div class="dir-left">
         <div class="dir-avatar {{if $isComplete}}ok{{else}}warn{{end}}">{{initials .FullName}}</div>
         <div class="dir-info">
           <div class="dir-title">
@@ -1624,8 +1635,10 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         {{if .Jabatan}}<span class="tag">{{.Jabatan}}</span>{{end}}
         {{if .Golongan}}<span class="tag">{{normalizeGolongan .Golongan}}</span>{{else}}<span class="tag warn">Golongan Kosong</span>{{end}}
       </div>
-      <div class="dir-right">
+      <div class="dir-status">
         {{if $isComplete}}<span class="tag ok">Lengkap</span>{{else}}<span class="tag warn">Belum Lengkap</span>{{end}}
+      </div>
+      <div class="dir-right">
         <button type="button" class="button secondary sm pegawai-detail-btn"
           data-uid="{{$uid}}"
           data-edit-modal="modal-pegawai-{{$uid}}"
@@ -1861,6 +1874,13 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   </form>
 
   <div class="dir-list" id="users-tbody">
+    <div class="dir-head">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="select-col" style="width:auto"><input type="checkbox" id="select-all-cb" title="Pilih Semua" aria-label="Pilih Semua"></span>
+        <span>Pengguna</span>
+      </div>
+      <span>Aksi</span>
+    </div>
     {{range .Users}}
     {{$uid := .ID}}
     <div class="dir-row user-row" data-search="{{.FullName}} {{.Email}} {{.Jabatan}} {{.Phone}}">
