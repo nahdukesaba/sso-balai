@@ -1670,7 +1670,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
               {{else}}
               <button type="button" class="button secondary sm" data-open-modal="modal-role-{{$uid}}">Atur Role</button>
               <button type="button" class="button secondary sm" data-open-modal="modal-edit-{{$uid}}">Edit</button>
-              <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Reset password {{.Email}} menjadi balaisumut?">
+              <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Password untuk akun {{.Email}} akan direset menjadi balaisumut. Lanjutkan?" data-confirm-title="Reset Password Pengguna" data-confirm-cta="Ya, Reset Password">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <input type="hidden" name="app_user_id" value="{{$uid}}">
                 <input type="hidden" name="q" value="{{$.Search}}">
@@ -1848,6 +1848,19 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 })();
 </script>
 {{end}}
+<dialog id="modal-confirm-action" class="sso-modal" style="width:min(28rem,calc(100% - 2rem))" aria-labelledby="confirm-modal-title">
+  <div class="modal-head">
+    <h3 id="confirm-modal-title">Konfirmasi Aksi</h3>
+    <button type="button" class="modal-close" data-close-modal="modal-confirm-action" aria-label="Tutup">&times;</button>
+  </div>
+  <div class="modal-body">
+    <p id="confirm-modal-msg" class="lead" style="margin:0;color:var(--ink)"></p>
+    <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:1.35rem">
+      <button type="button" id="confirm-modal-cancel" class="button secondary sm">Batal</button>
+      <button type="button" id="confirm-modal-ok" class="button sm">Ya, Lanjutkan</button>
+    </div>
+  </div>
+</dialog>
 <script nonce="{{.Nonce}}">
 (function(){
   function bindModal(btnId, modalId){
@@ -2125,12 +2138,49 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     }
     applyPegawaiFilter();
   })();
-  Array.prototype.slice.call(document.querySelectorAll('form[data-confirm]')).forEach(function(form){
-    form.addEventListener('submit', function(e){
-      var msg = form.getAttribute('data-confirm') || 'Lanjutkan aksi ini?';
-      if(!window.confirm(msg)) e.preventDefault();
+  (function(){
+    var confirmDlg = document.getElementById('modal-confirm-action');
+    var confirmTitle = document.getElementById('confirm-modal-title');
+    var confirmMsg = document.getElementById('confirm-modal-msg');
+    var confirmOk = document.getElementById('confirm-modal-ok');
+    var confirmCancel = document.getElementById('confirm-modal-cancel');
+    var pendingForm = null;
+    if(!confirmDlg || !confirmOk) return;
+    Array.prototype.slice.call(document.querySelectorAll('form[data-confirm]')).forEach(function(form){
+      form.addEventListener('submit', function(e){
+        if(form.getAttribute('data-confirmed') === '1'){
+          form.removeAttribute('data-confirmed');
+          return;
+        }
+        e.preventDefault();
+        pendingForm = form;
+        if(confirmTitle) confirmTitle.textContent = form.getAttribute('data-confirm-title') || 'Konfirmasi Aksi';
+        if(confirmMsg) confirmMsg.textContent = form.getAttribute('data-confirm') || 'Lanjutkan aksi ini?';
+        confirmOk.textContent = form.getAttribute('data-confirm-cta') || 'Ya, Lanjutkan';
+        if(confirmDlg.showModal){
+          confirmDlg.showModal();
+        } else if(window.confirm(form.getAttribute('data-confirm') || 'Lanjutkan aksi ini?')){
+          form.setAttribute('data-confirmed', '1');
+          form.submit();
+        }
+      });
     });
-  });
+    confirmOk.addEventListener('click', function(){
+      var f = pendingForm;
+      pendingForm = null;
+      if(confirmDlg.close) confirmDlg.close();
+      if(f){
+        f.setAttribute('data-confirmed', '1');
+        f.submit();
+      }
+    });
+    if(confirmCancel){
+      confirmCancel.addEventListener('click', function(){
+        pendingForm = null;
+        if(confirmDlg.close) confirmDlg.close();
+      });
+    }
+  })();
 })();
 </script>
   </div>
