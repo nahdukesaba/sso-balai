@@ -110,7 +110,6 @@ func (h *BrowserSSOHandler) AdminSSOPage(c *fiber.Ctx) error {
 	pegawaiLengkap := 0
 	for _, u := range users {
 		if strings.TrimSpace(u.FullName) != "" &&
-			strings.TrimSpace(u.Phone) != "" &&
 			strings.TrimSpace(u.Golongan) != "" &&
 			(strings.TrimSpace(u.NIP) != "" || strings.TrimSpace(u.NIK) != "") {
 			pegawaiLengkap++
@@ -1334,7 +1333,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   <div class="stat-card ok">
     <div class="stat-label">Data Lengkap</div>
     <div class="stat-value">{{.PegawaiLengkap}}</div>
-    <div class="stat-sub">Nama, NIP/NIK, Golongan &amp; HP terisi</div>
+    <div class="stat-sub">Nama, NIP/NIK &amp; Golongan terisi</div>
   </div>
   <div class="stat-card warn">
     <div class="stat-label">Belum Lengkap</div>
@@ -1368,7 +1367,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <tbody>
         {{range .Users}}
         {{$uid := .ID}}
-        {{$isComplete := and .FullName .Phone .Golongan (or .NIP .NIK)}}
+        {{$isComplete := and .FullName .Golongan (or .NIP .NIK)}}
         <tr data-pegawai-row data-status="{{if $isComplete}}complete{{else}}incomplete{{end}}" data-search-text="{{.GelarDepan}} {{.FullName}} {{.GelarBelakang}} {{.Email}} {{.NIP}} {{.NIK}} {{.Jabatan}} {{normalizeGolongan .Golongan}} {{.Phone}} {{.Alamat}}">
           <td>
             <strong>{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}</strong>

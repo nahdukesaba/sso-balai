@@ -25,14 +25,11 @@ type Pegawai struct {
 // MissingProfileFields returns the list of required pegawai fields that are still empty.
 func (p *Pegawai) MissingProfileFields() []string {
 	if p == nil {
-		return []string{"full_name", "phone", "golongan", "nip_or_nik"}
+		return []string{"full_name", "golongan", "nip_or_nik"}
 	}
 	var missing []string
 	if strings.TrimSpace(p.FullName) == "" {
 		missing = append(missing, "full_name")
-	}
-	if p.Phone == nil || strings.TrimSpace(*p.Phone) == "" {
-		missing = append(missing, "phone")
 	}
 	if strings.TrimSpace(p.Golongan) == "" {
 		missing = append(missing, "golongan")
