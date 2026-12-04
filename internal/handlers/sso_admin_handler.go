@@ -539,6 +539,36 @@ func (h *BrowserSSOHandler) AdminSSOSavePegawai(c *fiber.Ctx) error {
 	return c.Redirect("/admin/sso?tab=pegawai&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&msg="+url.QueryEscape("Data pegawai "+fullName+" berhasil diperbarui."), fiber.StatusSeeOther)
 }
 
+func (h *BrowserSSOHandler) AdminSSOResetPassword(c *fiber.Ctx) error {
+	_, _, ok := h.requireSSOAdmin(c)
+	if !ok {
+		return nil
+	}
+	if !verifyAdminCSRF(c) {
+		return c.Redirect("/admin/sso?tab=users&err="+url.QueryEscape("Sesi form kedaluwarsa, silakan coba lagi."), fiber.StatusSeeOther)
+	}
+
+	targetID := strings.TrimSpace(c.FormValue("app_user_id"))
+	search := strings.TrimSpace(c.FormValue("q"))
+	filter := strings.TrimSpace(c.FormValue("filter"))
+	if targetID == "" {
+		return c.Redirect("/admin/sso?tab=users&err="+url.QueryEscape("Pengguna tidak valid."), fiber.StatusSeeOther)
+	}
+
+	user, err := h.adminRepo.GetUserByID(c.UserContext(), targetID)
+	if err != nil || user == nil {
+		return c.Redirect("/admin/sso?tab=users&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&err="+url.QueryEscape("Pengguna tidak ditemukan."), fiber.StatusSeeOther)
+	}
+	if h.adminAuth == nil || strings.TrimSpace(user.AuthUserID) == "" {
+		return c.Redirect("/admin/sso?tab=users&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&err="+url.QueryEscape("Akun Supabase Auth untuk pengguna ini belum tertaut."), fiber.StatusSeeOther)
+	}
+	if err := h.adminAuth.UpdateUser(c.UserContext(), user.AuthUserID, user.FullName, defaultSSOUserPassword); err != nil {
+		return c.Redirect("/admin/sso?tab=users&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&err="+url.QueryEscape("Gagal mereset password: "+err.Error()), fiber.StatusSeeOther)
+	}
+
+	return c.Redirect("/admin/sso?tab=users&q="+url.QueryEscape(search)+"&filter="+url.QueryEscape(filter)+"&msg="+url.QueryEscape("Password "+user.Email+" berhasil direset menjadi: "+defaultSSOUserPassword), fiber.StatusSeeOther)
+}
+
 func (h *BrowserSSOHandler) AdminSSODeleteUser(c *fiber.Ctx) error {
 	currentUserID, _, ok := h.requireSSOAdmin(c)
 	if !ok {
@@ -1640,6 +1670,13 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
               {{else}}
               <button type="button" class="button secondary sm" data-open-modal="modal-role-{{$uid}}">Atur Role</button>
               <button type="button" class="button secondary sm" data-open-modal="modal-edit-{{$uid}}">Edit</button>
+              <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Reset password {{.Email}} menjadi balaisumut?">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="app_user_id" value="{{$uid}}">
+                <input type="hidden" name="q" value="{{$.Search}}">
+                <input type="hidden" name="filter" value="{{$.Filter}}">
+                <button class="button secondary sm" type="submit" title="Reset password menjadi balaisumut">Reset PW</button>
+              </form>
               <form method="post" action="/admin/sso/users/delete" class="inline-form">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <input type="hidden" name="app_user_id" value="{{$uid}}">
@@ -2088,6 +2125,12 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
     }
     applyPegawaiFilter();
   })();
+  Array.prototype.slice.call(document.querySelectorAll('form[data-confirm]')).forEach(function(form){
+    form.addEventListener('submit', function(e){
+      var msg = form.getAttribute('data-confirm') || 'Lanjutkan aksi ini?';
+      if(!window.confirm(msg)) e.preventDefault();
+    });
+  });
 })();
 </script>
   </div>

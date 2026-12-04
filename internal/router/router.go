@@ -52,6 +52,7 @@ func Register(
 		app.Post("/admin/sso/users/superadmin", browserSSOHandler.AdminSSOToggleSuperAdmin)
 		app.Post("/admin/sso/users/create", browserSSOHandler.AdminSSOCreateUser)
 		app.Post("/admin/sso/users/update", browserSSOHandler.AdminSSOUpdateUser)
+		app.Post("/admin/sso/users/reset-password", browserSSOHandler.AdminSSOResetPassword)
 		app.Post("/admin/sso/pegawai/save", browserSSOHandler.AdminSSOSavePegawai)
 		app.Post("/admin/sso/users/delete", browserSSOHandler.AdminSSODeleteUser)
 		app.Post("/admin/sso/users/restore", browserSSOHandler.AdminSSORestoreUser)
