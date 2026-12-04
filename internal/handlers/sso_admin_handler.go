@@ -2024,6 +2024,32 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 })();
 </script>
 {{end}}
+<dialog id="modal-detail-pegawai" class="sso-modal" aria-labelledby="dt-nama">
+  <div class="modal-head">
+    <div>
+      <h3 id="dt-nama">Detail Pegawai</h3>
+      <div id="dt-email" class="muted" style="font-size:12px"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="dt-status" class="tag ok">Lengkap</span>
+      <button type="button" class="modal-close" data-close-modal="modal-detail-pegawai" aria-label="Tutup">&times;</button>
+    </div>
+  </div>
+  <div class="modal-body">
+    <div class="detail-grid">
+      <div><div class="detail-lbl">NIP</div><div id="dt-nip" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">NIK</div><div id="dt-nik" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">Jabatan</div><div id="dt-jabatan" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">Golongan</div><div id="dt-golongan" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">No. HP</div><div id="dt-hp" class="detail-val">-</div></div>
+      <div><div class="detail-lbl">Alamat</div><div id="dt-alamat" class="detail-val">-</div></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--v2-line)">
+      <button type="button" class="button secondary sm" data-close-modal="modal-detail-pegawai">Tutup</button>
+      <button type="button" id="dt-edit-btn" class="button sm">Edit Pegawai</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="modal-confirm-action" class="sso-modal" style="width:min(28rem,calc(100% - 2rem))" aria-labelledby="confirm-modal-title">
   <div class="modal-head">
     <h3 id="confirm-modal-title">Konfirmasi Aksi</h3>
@@ -2392,32 +2418,6 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   })();
 })();
 </script>
-<dialog id="modal-detail-pegawai" class="sso-modal" aria-labelledby="dt-nama">
-  <div class="modal-head">
-    <div>
-      <h3 id="dt-nama">Detail Pegawai</h3>
-      <div id="dt-email" class="muted" style="font-size:12px"></div>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px">
-      <span id="dt-status" class="tag ok">Lengkap</span>
-      <button type="button" class="modal-close" data-close-modal="modal-detail-pegawai" aria-label="Tutup">&times;</button>
-    </div>
-  </div>
-  <div class="modal-body">
-    <div class="detail-grid">
-      <div><div class="detail-lbl">NIP</div><div id="dt-nip" class="detail-val">-</div></div>
-      <div><div class="detail-lbl">NIK</div><div id="dt-nik" class="detail-val">-</div></div>
-      <div><div class="detail-lbl">Jabatan</div><div id="dt-jabatan" class="detail-val">-</div></div>
-      <div><div class="detail-lbl">Golongan</div><div id="dt-golongan" class="detail-val">-</div></div>
-      <div><div class="detail-lbl">No. HP</div><div id="dt-hp" class="detail-val">-</div></div>
-      <div><div class="detail-lbl">Alamat</div><div id="dt-alamat" class="detail-val">-</div></div>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--v2-line)">
-      <button type="button" class="button secondary sm" data-close-modal="modal-detail-pegawai">Tutup</button>
-      <button type="button" id="dt-edit-btn" class="button sm">Edit Pegawai</button>
-    </div>
-  </div>
-</dialog>
     </main>
   </div>
 </div>
