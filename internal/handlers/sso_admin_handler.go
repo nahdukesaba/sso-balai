@@ -935,9 +935,11 @@ body{margin:0;background:var(--v2-bg);color:var(--v2-ink);min-height:100vh}
 .panel-box{background:var(--v2-surface);border:1px solid var(--v2-line);border-radius:12px;overflow:hidden;margin-bottom:18px}
 .panel-pad{padding:20px}
 .toolbar{padding:12px 16px;border-bottom:1px solid var(--v2-line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#fff}
-.search-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
-.search-bar input{margin:0;width:min(300px,100%);border:1px solid #cbd5e1;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px}
-.search-bar select{width:auto;margin:0;border:1px solid #cbd5e1;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;background:#fff}
+.search-bar{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;margin:0;max-width:100%}
+.search-bar input{margin:0;width:260px;min-width:180px;flex:1 1 220px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px}
+.search-bar select{width:auto;margin:0;flex-shrink:0;border:1px solid #cbd5e1;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;background:#fff}
+.search-bar button{flex-shrink:0}
+@media(max-width:640px){.search-bar{flex-wrap:wrap}.search-bar input{width:100%;flex:1 1 100%}}
 .bulk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #bae6fd;background:#f0f9ff}
 .bulk-bar select{width:auto;margin:0;padding:5px 8px;font-size:12.5px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
 .bulk-bar[hidden]{display:none}
@@ -1153,24 +1155,24 @@ func formatJabatan(raw string) string {
 }
 
 var golonganDisplayByCode = map[string]string{
-	"I/A":       "Juru Muda - I/a",
-	"I/B":       "Juru Muda Tingkat I - I/b",
-	"I/C":       "Juru - I/c",
-	"I/D":       "Juru Tingkat I - I/d",
-	"II/A":      "Pengatur Muda - II/a",
-	"II/B":      "Pengatur Muda Tingkat I - II/b",
-	"II/C":      "Pengatur - II/c",
-	"II/D":      "Pengatur Tingkat I - II/d",
-	"III/A":     "Penata Muda - III/a",
-	"III/B":     "Penata Muda Tingkat I - III/b",
-	"III/C":     "Penata - III/c",
-	"III/D":     "Penata Tingkat I - III/d",
-	"IV/A":      "Pembina - IV/a",
-	"IV/B":      "Pembina Tingkat I - IV/b",
-	"IV/C":      "Pembina Utama Muda - IV/c",
-	"IV/D":      "Pembina Utama Madya - IV/d",
-	"IV/E":      "Pembina Utama - IV/e",
-	"NON-ASN":   "Non-ASN / Kontrak",
+	"I/A":     "Juru Muda - I/a",
+	"I/B":     "Juru Muda Tingkat I - I/b",
+	"I/C":     "Juru - I/c",
+	"I/D":     "Juru Tingkat I - I/d",
+	"II/A":    "Pengatur Muda - II/a",
+	"II/B":    "Pengatur Muda Tingkat I - II/b",
+	"II/C":    "Pengatur - II/c",
+	"II/D":    "Pengatur Tingkat I - II/d",
+	"III/A":   "Penata Muda - III/a",
+	"III/B":   "Penata Muda Tingkat I - III/b",
+	"III/C":   "Penata - III/c",
+	"III/D":   "Penata Tingkat I - III/d",
+	"IV/A":    "Pembina - IV/a",
+	"IV/B":    "Pembina Tingkat I - IV/b",
+	"IV/C":    "Pembina Utama Muda - IV/c",
+	"IV/D":    "Pembina Utama Madya - IV/d",
+	"IV/E":    "Pembina Utama - IV/e",
+	"NON-ASN": "Non-ASN / Kontrak",
 }
 
 func normalizeGolongan(raw string) string {
