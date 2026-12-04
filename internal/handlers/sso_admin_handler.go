@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
@@ -1259,29 +1260,27 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 		r2 := []rune(parts[1])
 		return strings.ToUpper(string(r1[:1]) + string(r2[:1]))
 	},
-	"adminAppPreview": func(mems []repository.SSOAdminUserMembership) []string {
-		var out []string
+	"membershipsJSON": func(mems []repository.SSOAdminUserMembership) string {
+		type item struct {
+			Name         string `json:"n"`
+			Role         string `json:"r"`
+			AccessPolicy string `json:"p"`
+			Status       string `json:"s"`
+		}
+		out := make([]item, 0, len(mems))
 		for _, m := range mems {
-			if m.Role == "admin" {
-				out = append(out, m.ApplicationName)
-				if len(out) == 2 {
-					break
-				}
-			}
+			out = append(out, item{
+				Name:         m.ApplicationName,
+				Role:         m.Role,
+				AccessPolicy: m.AccessPolicy,
+				Status:       m.Status,
+			})
 		}
-		return out
-	},
-	"adminAppExtra": func(mems []repository.SSOAdminUserMembership) int {
-		total := 0
-		for _, m := range mems {
-			if m.Role == "admin" {
-				total++
-			}
+		b, err := json.Marshal(out)
+		if err != nil {
+			return "[]"
 		}
-		if total > 2 {
-			return total - 2
-		}
-		return 0
+		return string(b)
 	},
 }).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Pusat SSO - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + ssoAdminStyles + `</style></head><body>
 <div class="v2-layout">
@@ -1863,11 +1862,6 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
           <button class="button secondary sm" type="submit">Pulihkan</button>
         </form>
         {{else}}
-        {{$preview := adminAppPreview .Memberships}}
-        {{$extra := adminAppExtra .Memberships}}
-        {{range $preview}}<span class="tag">{{.}}: Admin</span>{{end}}
-        {{if gt $extra 0}}<span class="tag">+{{$extra}} Apps</span>{{end}}
-        {{if not $preview}}<span class="tag">User</span>{{end}}
         <form method="post" action="/admin/sso/users/superadmin" class="inline-form">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
           <input type="hidden" name="app_user_id" value="{{$uid}}">
@@ -1884,6 +1878,8 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         <button type="button" class="button secondary sm pegawai-detail-btn"
           data-uid="{{$uid}}"
           data-edit-modal="modal-edit-{{$uid}}"
+          data-sso-admin="{{.IsSSOAdmin}}"
+          data-roles="{{membershipsJSON .Memberships}}"
           data-nama="{{if .GelarDepan}}{{.GelarDepan}} {{end}}{{.FullName}}{{if .GelarBelakang}}, {{.GelarBelakang}}{{end}}"
           data-email="{{.Email}}"
           data-nip="{{.NIP}}"
@@ -2092,6 +2088,13 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <div><div class="detail-lbl">Golongan</div><div id="dt-golongan" class="detail-val">-</div></div>
       <div><div class="detail-lbl">No. HP</div><div id="dt-hp" class="detail-val">-</div></div>
       <div><div class="detail-lbl">Alamat</div><div id="dt-alamat" class="detail-val">-</div></div>
+    </div>
+    <div id="dt-roles-wrap" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--v2-line);display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="detail-lbl">Role &amp; Akses Aplikasi</div>
+        <span id="dt-sso-role" class="tag">User</span>
+      </div>
+      <div id="dt-roles-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px"></div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--v2-line)">
       <button type="button" class="button secondary sm" data-close-modal="modal-detail-pegawai">Tutup</button>
@@ -2466,6 +2469,38 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         var statusTxt = btn.getAttribute('data-status') || '-';
         st.textContent = statusTxt;
         st.className = 'tag ' + (statusTxt === 'Lengkap' ? 'ok' : 'warn');
+        var rolesWrap = document.getElementById('dt-roles-wrap');
+        var rolesList = document.getElementById('dt-roles-list');
+        var ssoRole = document.getElementById('dt-sso-role');
+        var rawRoles = btn.getAttribute('data-roles');
+        if(rolesWrap && rolesList){
+          if(rawRoles){
+            var items = [];
+            try { items = JSON.parse(rawRoles); } catch(err) { items = []; }
+            if(ssoRole){
+              var isSsoAdmin = btn.getAttribute('data-sso-admin') === 'true';
+              ssoRole.textContent = isSsoAdmin ? 'Superadmin SSO' : 'User SSO';
+              ssoRole.className = 'tag ' + (isSsoAdmin ? 'ok' : '');
+            }
+            var html = '';
+            for(var i = 0; i < items.length; i++){
+              var it = items[i];
+              var isRestricted = it.p === 'RESTRICTED';
+              var notInvited = isRestricted && it.s !== 'approved';
+              var badgeCls = notInvited ? 'tag danger' : (it.r === 'admin' ? 'tag info' : 'tag');
+              var badgeTxt = notInvited ? 'Belum Diundang' : (it.r === 'admin' ? 'Admin' : 'User');
+              html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--v2-line);border-radius:8px;background:#f8fafc">'
+                + '<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;color:var(--v2-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escHtml(it.n || '-') + '</div>'
+                + (isRestricted ? '<div style="font-size:10.5px;color:var(--v2-muted)">Private</div>' : '')
+                + '</div><span class="' + badgeCls + '">' + badgeTxt + '</span></div>';
+            }
+            rolesList.innerHTML = html || '<div class="muted" style="font-size:12px">Belum ada aplikasi terdaftar.</div>';
+            rolesWrap.style.display = 'block';
+          } else {
+            rolesWrap.style.display = 'none';
+            rolesList.innerHTML = '';
+          }
+        }
         if(dlg.showModal) dlg.showModal();
       });
     });
