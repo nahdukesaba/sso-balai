@@ -10,8 +10,8 @@ const acceptInvitePageHTML = `<!doctype html>
   <title>Aktivasi Akun Balai</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; --bg: #f4f6f8; --surface: #ffffff; --ink: #17212b; --muted: #475569; --line: #cbd5e1; --accent: #075985; --accent-ink: #075985; }
-    html[data-theme="dark"] { color-scheme: dark; --bg: #0b1120; --surface: #111827; --ink: #f1f5f9; --muted: #94a3b8; --line: #334155; --accent: #0284c7; --accent-ink: #38bdf8; }
-    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { color-scheme: dark; --bg: #0b1120; --surface: #111827; --ink: #f1f5f9; --muted: #94a3b8; --line: #334155; --accent: #0284c7; --accent-ink: #38bdf8; } }
+    html[data-theme="dark"] { color-scheme: dark; --bg: #000000; --surface: #0a0a0c; --ink: #f4f4f5; --muted: #a1a1aa; --line: #27272a; --accent: #0284c7; --accent-ink: #38bdf8; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { color-scheme: dark; --bg: #000000; --surface: #0a0a0c; --ink: #f4f4f5; --muted: #a1a1aa; --line: #27272a; --accent: #0284c7; --accent-ink: #38bdf8; } }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); }
     main { width: min(28rem, calc(100% - 2rem)); padding: 2rem; border-radius: .75rem; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 .5rem 2rem #00000022; }
     .head-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
