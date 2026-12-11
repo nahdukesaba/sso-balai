@@ -4,11 +4,49 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/nahdukesaba/sso-balai/internal/models"
 )
+
+func TestEditProfileRendersWithMatchingCSPNonce(t *testing.T) {
+	for _, state := range []struct{ name, errMsg, okMsg string }{
+		{"initial", "", ""},
+		{"validation-error", "Password baru minimal 8 karakter.", ""},
+		{"success", "", "Password diperbarui."},
+	} {
+		t.Run(state.name, func(t *testing.T) {
+			app := fiber.New()
+			app.Get("/profile", func(c *fiber.Ctx) error {
+				return (&BrowserSSOHandler{}).renderEditProfile(c, &models.Identity{
+					User: &models.AppUser{Email: "test@example.com", FullName: "Test"},
+				}, "test-csrf", "", state.errMsg, state.okMsg)
+			})
+			resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/profile", nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			raw, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("status %d: %s", resp.StatusCode, raw)
+			}
+			matches := regexp.MustCompile(`script-src 'nonce-([^']+)'`).FindStringSubmatch(resp.Header.Get("Content-Security-Policy"))
+			if len(matches) != 2 {
+				t.Fatal("missing CSP nonce")
+			}
+			if !strings.Contains(string(raw), `<script nonce="`+matches[1]+`">`) || !strings.Contains(string(raw), `id="theme-toggle"`) {
+				t.Fatal("theme script nonce does not match CSP")
+			}
+		})
+	}
+}
 
 func TestBuildDarkCSSIncludesManualAndMediaRules(t *testing.T) {
 	css := buildDarkCSS([][2]string{

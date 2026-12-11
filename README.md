@@ -284,6 +284,10 @@ Dokumentasi alur Browser SSO yang lebih teknis tersedia di [docs/BROWSER_SSO.md]
 
 ## SSO navigation contract
 
+The `/profile` renderer supplies the theme script nonce to its template and uses
+the same nonce in Content-Security-Policy. Regression coverage includes the initial,
+validation-error, and success render states.
+
 The shared switcher panel is clamped to the visible viewport and scrolls vertically
 on short screens. It uses the browser popover top layer when available so application
 headers cannot clip it. Narrow screens use two columns; desktop keeps three columns.
