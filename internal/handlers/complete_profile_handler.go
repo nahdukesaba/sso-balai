@@ -360,6 +360,7 @@ func (h *BrowserSSOHandler) renderEditProfile(
 		Golongan   string
 		IsComplete bool
 		CSRF       string
+		Nonce      string
 		ReturnTo   string
 		Error      string
 		Message    string
@@ -374,6 +375,7 @@ func (h *BrowserSSOHandler) renderEditProfile(
 		Golongan:   p.Golongan,
 		IsComplete: p.IsProfileComplete(),
 		CSRF:       csrf,
+		Nonce:      nonce,
 		ReturnTo:   returnTo,
 		Error:      errMsg,
 		Message:    okMsg,
