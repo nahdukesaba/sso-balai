@@ -271,6 +271,16 @@ func (s *BrowserSSOService) UpsertClient(config BrowserSSOClient) error {
 	if s.clients == nil {
 		s.clients = make(map[string]registeredBrowserSSOClient)
 	}
+	if existing, ok := s.clients[clientID]; ok {
+		// Editing registry metadata is not a coordinated service-secret rotation.
+		client := built[clientID]
+		client.secretHash = existing.secretHash
+		if ManagedApplication(existing.applicationCode) {
+			client.redirectURIs = existing.redirectURIs
+			client.postLogoutURIs = existing.postLogoutURIs
+		}
+		built[clientID] = client
+	}
 	s.clients[clientID] = built[clientID]
 	return nil
 }
@@ -317,6 +327,13 @@ func buildBrowserSSOClientRegistry(configs []BrowserSSOClient) (map[string]regis
 		postLogoutURIs, err := buildBrowserSSOURIAllowlist(config.PostLogoutRedirectURIs)
 		if err != nil {
 			return nil, fmt.Errorf("%w: client %q post-logout redirect URIs: %v", ErrBrowserSSODisabled, clientID, err)
+		}
+		if ManagedApplication(applicationCode) {
+			for value := range postLogoutURIs {
+				u, _ := url.Parse(value) // The allowlist above validated each URL.
+				u.Path, u.RawPath, u.RawQuery, u.Fragment = "/", "", "", ""
+				postLogoutURIs[u.String()] = struct{}{}
+			}
 		}
 		clients[clientID] = registeredBrowserSSOClient{
 			applicationCode: applicationCode,

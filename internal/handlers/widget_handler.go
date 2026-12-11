@@ -203,6 +203,7 @@ const appSwitcherWidgetScript = `(function(){
       this._promptSessionKey = 'true';
       this._onDocClick = this._handleDocClick.bind(this);
       this._onKeyDown = this._handleKeyDown.bind(this);
+      this._onViewportChange = this._positionPanel.bind(this);
     }
 
     attributeChangedCallback(name, oldVal, newVal) {
@@ -217,6 +218,12 @@ const appSwitcherWidgetScript = `(function(){
       this._render();
       document.addEventListener('click', this._onDocClick);
       document.addEventListener('keydown', this._onKeyDown);
+      window.addEventListener('resize', this._onViewportChange);
+      window.addEventListener('scroll', this._onViewportChange, true);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', this._onViewportChange);
+        window.visualViewport.addEventListener('scroll', this._onViewportChange);
+      }
       this._checkProfileStatus();
     }
 
@@ -225,6 +232,12 @@ const appSwitcherWidgetScript = `(function(){
       this._removeProfilePrompt();
       document.removeEventListener('click', this._onDocClick);
       document.removeEventListener('keydown', this._onKeyDown);
+      window.removeEventListener('resize', this._onViewportChange);
+      window.removeEventListener('scroll', this._onViewportChange, true);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', this._onViewportChange);
+        window.visualViewport.removeEventListener('scroll', this._onViewportChange);
+      }
     }
 
     _ssoBase() {
@@ -397,8 +410,41 @@ const appSwitcherWidgetScript = `(function(){
     _syncPanel() {
       var panel = this.shadowRoot.getElementById('panel');
       var btn = this.shadowRoot.getElementById('trigger');
-      if (panel) panel.hidden = !this._open;
+      if (panel) {
+        if (!this._open && panel.hidePopover && panel.matches(':popover-open')) panel.hidePopover();
+        panel.hidden = !this._open;
+        if (this._open) {
+          if (panel.showPopover && !panel.matches(':popover-open')) panel.showPopover();
+          this._positionPanel();
+        }
+      }
       if (btn) btn.setAttribute('aria-expanded', this._open ? 'true' : 'false');
+    }
+
+    _positionPanel() {
+      if (!this._open) return;
+      var panel = this.shadowRoot.getElementById('panel');
+      var trigger = this.shadowRoot.getElementById('trigger');
+      if (!panel || !trigger) return;
+      var viewport = window.visualViewport;
+      var width = viewport ? viewport.width : document.documentElement.clientWidth;
+      var height = viewport ? viewport.height : window.innerHeight;
+      var x = viewport ? viewport.offsetLeft : 0;
+      var y = viewport ? viewport.offsetTop : 0;
+      var rect = trigger.getBoundingClientRect();
+      var gap = 8;
+      panel.style.maxHeight = Math.max(0, height - gap * 2) + 'px';
+      panel.style.width = Math.min(360, Math.max(0, width - gap * 2)) + 'px';
+      var size = panel.getBoundingClientRect();
+      var below = Math.max(0, y + height - rect.bottom - gap * 2);
+      var above = Math.max(0, rect.top - y - gap * 2);
+      var openBelow = below >= size.height || below >= above;
+      panel.style.maxHeight = Math.min(height - gap * 2, openBelow ? below : above) + 'px';
+      size = panel.getBoundingClientRect();
+      var left = this.getAttribute('align') === 'left' ? rect.left : rect.right - size.width;
+      panel.style.left = Math.max(x + gap, Math.min(left, x + width - size.width - gap)) + 'px';
+      var top = openBelow ? rect.bottom + gap : rect.top - size.height - gap;
+      panel.style.top = Math.max(y + gap, Math.min(top, y + height - size.height - gap)) + 'px';
     }
 
     _loadApps() {
@@ -460,7 +506,8 @@ const appSwitcherWidgetScript = `(function(){
         var launchHref = (a && a.launchUrl) || '';
         if (!launchHref) continue;
         if (launchHref.charAt(0) === '/') launchHref = base + launchHref;
-        if (isLocalBase && !isLocalUrl(launchHref) && a && a.code) {
+        var managedApp = a && ['silapet', 'klinik_pkp', 'arsiparis', 'kompu', 'sijabu'].indexOf(a.code) !== -1;
+        if (managedApp || (isLocalBase && !isLocalUrl(launchHref) && a && a.code)) {
           launchHref = base + '/portal/launch?app=' + encodeURIComponent(a.code);
         }
         var logo = a.logoUrl || fallbackLogo;
@@ -481,20 +528,20 @@ const appSwitcherWidgetScript = `(function(){
           if (this.src !== fallbackLogo) this.src = fallbackLogo;
         });
       }
+      this._positionPanel();
     }
 
     _render() {
       var label = this.getAttribute('label') || '';
-      var align = this.getAttribute('align') === 'left' ? 'left:0' : 'right:0';
       var base = this._ssoBase();
       this.shadowRoot.innerHTML = '<style>'
         + ':host{position:relative;display:inline-block;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif}'
         + '.trigger{display:inline-flex;align-items:center;gap:.45rem;padding:.45rem .65rem;border-radius:.65rem;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.06);transition:background .15s,border-color .15s}'
         + '.trigger:hover{background:#f1f5f9;border-color:#94a3b8}'
         + '.trigger svg{width:1.1rem;height:1.1rem;flex-shrink:0;color:#0b5d78}'
-        + '.panel{position:absolute;top:calc(100% + .55rem);' + align + ';width:min(22.5rem,calc(100vw - 1.5rem));background:#ffffff;border:1px solid #e2e8f0;border-radius:1rem;padding:1rem;box-shadow:0 20px 45px rgba(15,23,42,.15);z-index:9999;color:#0f172a}'
+        + '.panel{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(22.5rem,calc(100vw - 1rem));max-height:calc(100dvh - 1rem);overflow-y:auto;overscroll-behavior:contain;background:#ffffff;border:1px solid #e2e8f0;border-radius:1rem;padding:1rem;box-shadow:0 20px 45px rgba(15,23,42,.15);z-index:9999;color:#0f172a}'
         + '.panel[hidden]{display:none}'
-        + '.head{display:flex;align-items:center;justify-content:space-between;padding:0 .15rem .75rem;border-bottom:1px solid #f1f5f9;margin-bottom:.75rem}'
+        + '.head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;padding:0 .15rem .75rem;border-bottom:1px solid #f1f5f9;margin-bottom:.75rem}'
         + '.title{font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b}'
         + '.portal-link{font-size:.8rem;font-weight:600;color:#0b5d78;text-decoration:none}'
         + '.portal-link:hover{text-decoration:underline}'
@@ -506,12 +553,16 @@ const appSwitcherWidgetScript = `(function(){
         + '.logo-box img{width:100%;height:100%;object-fit:contain;display:block}'
         + '.tile-label{font-size:.77rem;font-weight:600;line-height:1.2;text-align:center;word-break:break-word;color:#1e293b}'
         + '.loading{grid-column:1/-1;text-align:center;font-size:.82rem;color:#64748b;padding:1.25rem 0}'
+        + '.trigger:focus-visible,.tile:focus-visible,.portal-link:focus-visible{outline:2px solid #0b5d78;outline-offset:2px}'
+        + '@media(max-width:320px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:.75rem}}'
+        + '@media(pointer:coarse){.trigger{min-width:44px;min-height:44px;justify-content:center}.portal-link{min-height:44px;display:inline-flex;align-items:center}}'
+        + '@media(prefers-reduced-motion:reduce){.trigger,.tile{transition:none}.tile:hover{transform:none}}'
         + '</style>'
         + '<button id="trigger" class="trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Aplikasi BP3KP">'
         + '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg>'
         + (label ? '<span>' + esc(label) + '</span>' : '')
         + '</button>'
-        + '<div id="panel" class="panel" hidden>'
+        + '<div id="panel" class="panel" popover="manual" hidden>'
         + '<div class="head"><span class="title">Aplikasi BP3KP</span><a class="portal-link" href="' + esc(base + '/') + '" target="_blank" rel="noopener">Portal SSO &#8599;</a></div>'
         + '<div id="grid" class="grid"></div>'
         + '</div>';

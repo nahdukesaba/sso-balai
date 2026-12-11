@@ -66,15 +66,21 @@ func (h *BrowserSSOHandler) PortalLaunch(c *fiber.Ctx) error {
 		return browserSSOError(c, fiber.StatusServiceUnavailable, "portal_unavailable", "Account portal is unavailable.")
 	}
 	browserToken := c.Cookies(browserSSOSessionCookie)
-	if strings.TrimSpace(browserToken) == "" {
-		return c.Redirect("/account/login", fiber.StatusSeeOther)
-	}
 	appCode := strings.TrimSpace(c.Query("app"))
 	if appCode == "" {
 		appCode = strings.TrimSpace(c.Params("app"))
 	}
 	if appCode == "" {
 		return browserSSOError(c, fiber.StatusBadRequest, "invalid_application", "Target application is required.")
+	}
+	if strings.TrimSpace(browserToken) == "" {
+		// Start at the app so PKCE preserves the target through Central login.
+		if services.ManagedApplication(strings.ToLower(appCode)) {
+			if target := h.portalService.ConfiguredLaunchURL(appCode); target != "" {
+				return c.Redirect(target, fiber.StatusSeeOther)
+			}
+		}
+		return c.Redirect("/account/login", fiber.StatusSeeOther)
 	}
 	launchURL, err := h.portalService.Launch(c.UserContext(), browserToken, appCode)
 	if err != nil {

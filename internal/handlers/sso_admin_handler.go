@@ -310,7 +310,11 @@ func (h *BrowserSSOHandler) AdminSSOSaveApp(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.Redirect("/admin/sso?tab=apps&msg="+url.QueryEscape("Aplikasi "+name+" berhasil disimpan dan langsung aktif."), fiber.StatusSeeOther)
+	message := "Aplikasi " + name + " berhasil disimpan dan langsung aktif."
+	if services.ManagedApplication(code) && isActive {
+		message = "Metadata aplikasi " + name + " tersimpan. URL SSO aplikasi bawaan mengikuti environment Central; perubahan environment memerlukan restart."
+	}
+	return c.Redirect("/admin/sso?tab=apps&msg="+url.QueryEscape(message), fiber.StatusSeeOther)
 }
 
 func (h *BrowserSSOHandler) AdminSSODeleteApp(c *fiber.Ctx) error {

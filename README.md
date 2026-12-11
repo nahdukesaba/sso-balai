@@ -280,3 +280,17 @@ Urutan paling aman adalah database/Supabase, Central SSO, backend aplikasi, lalu
   ```
 
 Dokumentasi alur Browser SSO yang lebih teknis tersedia di [docs/BROWSER_SSO.md](docs/BROWSER_SSO.md).
+
+
+## SSO navigation contract
+
+The shared switcher panel is clamped to the visible viewport and scrolls vertically
+on short screens. It uses the browser popover top layer when available so application
+headers cannot clip it. Narrow screens use two columns; desktop keeps three columns.
+Viewport resize, scrolling, and mobile visual viewport changes update its position.
+After deploying Central, reload application pages to load the updated widget script
+(the script can be cached for five minutes).
+
+The Central widget launches the five managed apps through `/portal/launch?app=<code>`. Database `launch_url` remains a homepage. Central environment configuration owns managed callback allowlists and launch origins; Admin metadata edits preserve these runtime values and existing introspection secrets. SIJABU starts PKCE at `/?sso=1`; the other four apps use `/api/auth/sso/start`. Completed logout returns to the frontend origin root `/`.
+
+Deploy Central before the app updates. Set app post-logout URIs and Central allowlists to the frontend root. Keep local and production launch origins separate. No SQL migration is required. Verify direct login, SSO, app switching, and logout across tabs after deployment.
