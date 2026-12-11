@@ -119,7 +119,7 @@ var ssoAdminDarkCSS = buildDarkCSS([][2]string{
 	{".tag.info", `background:rgba(14,165,233,.15);color:#38bdf8;border-color:rgba(56,189,248,.3)`},
 	{".code-chip", `background:#050507;border-color:var(--line-strong);color:#d4d4d8`},
 	{".toolbar", `background:var(--v2-surface);border-bottom-color:var(--v2-line)`},
-	{".search-bar input,.search-bar select,.bulk-bar select,.inline-form select", `background:#050507;border-color:var(--line-strong);color:var(--v2-ink)`},
+	{".search-bar input,.search-bar select,.bulk-bar select,.inline-form select,#docs-app-select", `background:#050507;border-color:var(--line-strong);color:var(--v2-ink)`},
 	{".bulk-bar", `background:rgba(14,165,233,.12);border-bottom-color:rgba(56,189,248,.28)`},
 	{"th", `background:#050507;border-bottom-color:var(--v2-line)`},
 	{"td", `border-bottom-color:var(--v2-line)`},

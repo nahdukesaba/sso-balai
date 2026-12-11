@@ -1322,7 +1322,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 <div class="v2-layout">
   <aside class="v2-sidebar" aria-label="Menu Admin SSO">
     <a class="v2-brand" href="/admin/sso?tab=dashboard">
-      <img src="` + accountPortalLogoDataURI + `" alt="BP3KP Sumatera II" style="width:36px;height:36px;border-radius:9px;object-fit:contain;background:#f8fafc;border:1px solid var(--v2-line);padding:3px;flex-shrink:0">
+      <img src="` + accountPortalLogoDataURI + `" alt="BP3KP Sumatera II" style="width:36px;height:36px;border-radius:9px;object-fit:contain;background:var(--v2-bg);border:1px solid var(--v2-line);padding:3px;flex-shrink:0">
       <div>
         <div class="v2-brand-name">SSO Balai</div>
         <div class="v2-brand-sub">BP3KP Sumatera II</div>
@@ -1768,7 +1768,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
       <span class="muted" style="font-size:12.5px">Pilih website terdaftar agar <code>Client ID</code>, <code>Code</code>, <code>Launch URL</code>, dan <code>Redirect URI</code> otomatis terpasang.</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-      <select id="docs-app-select" aria-label="Pilih Website Terdaftar" style="width:auto;margin:0;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:12.5px;font-weight:600;background:#fff">
+      <select id="docs-app-select" aria-label="Pilih Website Terdaftar" style="width:auto;margin:0;padding:6px 10px;border:1px solid var(--v2-line);border-radius:8px;font:inherit;font-size:12.5px;font-weight:600;background:var(--v2-surface);color:var(--v2-ink)">
         {{range .Apps}}
         <option value="{{.Code}}"
           data-code="{{.Code}}"
@@ -2012,8 +2012,8 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
         </div>
       </div>
 
-      <div style="margin-top:16px;padding:12px 14px;border:1px dashed #fecaca;border-radius:10px;background:#fef2f2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
-        <span style="font-size:12.5px;color:#7f1d1d">Reset password pengguna ke default <code>balaisumut</code>.</span>
+      <div style="margin-top:16px;padding:12px 14px;border:1px dashed var(--v2-danger);border-radius:10px;background:var(--v2-danger-bg);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+        <span style="font-size:12.5px;color:var(--v2-danger)">Reset password pengguna ke default <code>balaisumut</code>.</span>
         <form method="post" action="/admin/sso/users/reset-password" class="inline-form" data-confirm="Password untuk akun {{.Email}} akan direset menjadi balaisumut. Lanjutkan?" data-confirm-title="Reset Password Pengguna" data-confirm-cta="Ya, Reset Password">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
           <input type="hidden" name="app_user_id" value="{{$uid}}">
@@ -2532,7 +2532,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
               var notInvited = isRestricted && it.s !== 'approved';
               var badgeCls = notInvited ? 'tag danger' : (it.r === 'admin' ? 'tag info' : 'tag');
               var badgeTxt = notInvited ? 'Belum Diundang' : (it.r === 'admin' ? 'Admin' : 'User');
-              html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--v2-line);border-radius:8px;background:#f8fafc">'
+              html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--v2-line);border-radius:8px;background:var(--v2-bg)">'
                 + '<div style="min-width:0"><div style="font-size:12.5px;font-weight:600;color:var(--v2-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escHtml(it.n || '-') + '</div>'
                 + (isRestricted ? '<div style="font-size:10.5px;color:var(--v2-muted)">Private</div>' : '')
                 + '</div><span class="' + badgeCls + '">' + badgeTxt + '</span></div>';
