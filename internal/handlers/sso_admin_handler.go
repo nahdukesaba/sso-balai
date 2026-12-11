@@ -875,7 +875,7 @@ func splitTrimmedCSV(raw string) []string {
 	return out
 }
 
-const ssoAdminStyles = accountPortalStyles + `
+var ssoAdminStyles = accountPortalStyles + `
 :root{--v2-bg:#f8fafc;--v2-surface:#ffffff;--v2-ink:#0f172a;--v2-muted:#64748b;--v2-line:#e2e8f0;--v2-teal:#0b5d78;--v2-teal-soft:#e0f2fe;--v2-ok:#059669;--v2-ok-bg:#ecfdf5;--v2-warn:#d97706;--v2-warn-bg:#fffbeb;--v2-danger:#dc2626;--v2-danger-bg:#fef2f2}
 body{margin:0;background:var(--v2-bg);color:var(--v2-ink);min-height:100vh}
 .v2-layout{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
@@ -1058,7 +1058,7 @@ tr:hover td{background:#f8fafc}
 .combo-empty{padding:8px 10px;font-size:12px;color:var(--v2-muted)}
 input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
 @media(max-width:860px){.v2-layout{grid-template-columns:1fr}.v2-sidebar{position:static;height:auto}.kpi{border-right:0;border-bottom:1px solid var(--v2-line)}.detail-grid{grid-template-columns:1fr}}
-`
+` + ssoAdminDarkCSS
 
 var presetJabatanOptions = []string{
 	"Kepala Balai",
@@ -1314,7 +1314,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
 		}
 		return string(b)
 	},
-}).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Pusat SSO - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + ssoAdminStyles + `</style></head><body>
+}).Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Pusat SSO - BP3KP Sumatera II</title>` + accountPortalFavicon + `<style>` + ssoAdminStyles + `</style><script nonce="{{.Nonce}}">` + themeInitJS + `</script></head><body>
 <div class="v2-layout">
   <aside class="v2-sidebar" aria-label="Menu Admin SSO">
     <a class="v2-brand" href="/admin/sso?tab=dashboard">
@@ -1390,7 +1390,7 @@ var ssoAdminTemplate = template.Must(template.New("sso-admin").Funcs(template.Fu
   <div class="v2-content-wrap">
     <header class="v2-topbar">
       <div class="v2-crumb">Admin Pusat SSO / <strong>{{if eq .Tab "dashboard"}}Dashboard{{else if eq .Tab "apps"}}Aplikasi &amp; Client SSO{{else if eq .Tab "pegawai"}}Master Data Pegawai{{else if eq .Tab "docs"}}Documentation{{else}}Pengguna &amp; Role Admin{{end}}</strong></div>
-      <span class="v2-env-pill"><span class="v2-dot"></span>BP3KP Sumatera II</span>
+      <div style="display:flex;align-items:center;gap:8px"><span class="v2-env-pill"><span class="v2-dot"></span>BP3KP Sumatera II</span>` + themeToggleButton + `</div>
     </header>
 
     <main class="v2-main">

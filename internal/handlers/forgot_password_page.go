@@ -21,8 +21,9 @@ var forgotPasswordPageHTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lupa password - Akun Balai Pegawai</title>` + accountPortalFavicon + `
   <style>` + accountPortalStyles + recoveryExtraStyles + `</style>
+  <script>` + themeInitJS + `</script>
 </head>
-<body>` + accountPortalBrandHeader + `</div></header>
+<body>` + accountPortalBrandHeader + `<div class="user-nav">` + themeToggleButton + `</div></div></header>
   <div class="auth-wrap">
     <section class="auth-card">
       <div class="auth-head">

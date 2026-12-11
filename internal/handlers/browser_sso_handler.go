@@ -184,15 +184,19 @@ func (h *BrowserSSOHandler) renderAccessDeniedPage(
 		)
 	}
 
-	setAccountPortalPageHeaders(c)
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		nonce = "sso-theme"
+	}
+	setAccountPortalPageHeadersWithNonce(c, nonce)
 	c.Status(fiber.StatusForbidden)
 	return c.SendString(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` +
 		template.HTMLEscapeString(heading) + ` - SSO BP3KP Sumatera II</title>` +
 		accountPortalFavicon + `<style>` + accountPortalStyles +
 		`.denied-badge{display:inline-flex;align-items:center;gap:.4rem;padding:.32rem .8rem;border-radius:999px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:.76rem;font-weight:700;margin-bottom:.85rem}` +
 		`.denied-actions{display:flex;flex-wrap:wrap;gap:.65rem;justify-content:center;margin-top:1.5rem}` +
-		`</style></head><body>` + accountPortalBrandHeader +
-		`</div></header>` +
+		`</style>` + themeScriptTag(nonce) + `</head><body>` + accountPortalBrandHeader +
+		`<div class="user-nav">` + themeToggleButton + `</div></div></header>` +
 		`<div class="auth-wrap"><div class="auth-card" style="text-align:center;max-width:30rem">` +
 		`<span class="denied-badge">` + template.HTMLEscapeString(badge) + `</span>` +
 		`<h1 style="font-size:1.45rem;margin-bottom:.65rem">` + template.HTMLEscapeString(heading) + `</h1>` +
@@ -511,11 +515,15 @@ func (h *BrowserSSOHandler) renderLogin(
 			origins = allowed
 		}
 	}
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		nonce = "sso-theme"
+	}
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	c.Set("Referrer-Policy", "no-referrer")
 	c.Set("Content-Security-Policy", fmt.Sprintf(
-		"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self' %s; base-uri 'none'; frame-ancestors 'none'",
-		strings.Join(origins, " "),
+		"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'nonce-%s'; form-action 'self' %s; base-uri 'none'; frame-ancestors 'none'",
+		nonce, strings.Join(origins, " "),
 	))
 	c.Type("html", "utf-8")
 	var output strings.Builder
@@ -523,7 +531,8 @@ func (h *BrowserSSOHandler) renderLogin(
 		Request string
 		CSRF    string
 		Message string
-	}{request, csrf, message}); err != nil {
+		Nonce   string
+	}{request, csrf, message, nonce}); err != nil {
 		return err
 	}
 	return c.SendString(output.String())
@@ -545,7 +554,11 @@ func (h *BrowserSSOHandler) renderLogout(
 		}
 		formAction += " " + redirectOrigin
 	}
-	setBrowserSSOPageHeaders(c, formAction)
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		nonce = "sso-theme"
+	}
+	setBrowserSSOPageHeadersWithNonce(c, formAction, nonce)
 	var output strings.Builder
 	// The same registered app entry handles either decision by validating its
 	// preserved session: Cancel keeps the SID active; Confirm revokes it.
@@ -565,15 +578,26 @@ func (h *BrowserSSOHandler) renderLogout(
 		RedirectURI string
 		CancelURL   string
 		Portal      string
-	}{csrf, clientID, redirectURI, cancelURL, portal}); err != nil {
+		Nonce       string
+	}{csrf, clientID, redirectURI, cancelURL, portal, nonce}); err != nil {
 		return err
 	}
 	return c.SendString(output.String())
 }
 
 func (h *BrowserSSOHandler) renderLogoutComplete(c *fiber.Ctx) error {
-	setBrowserSSOPageHeaders(c, "'self'")
-	return c.SendString(browserSSOLogoutCompletePage)
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		nonce = "sso-theme"
+	}
+	setBrowserSSOPageHeadersWithNonce(c, "'self'", nonce)
+	var output strings.Builder
+	if err := browserSSOLogoutCompleteTemplate.Execute(&output, struct {
+		Nonce string
+	}{nonce}); err != nil {
+		return err
+	}
+	return c.SendString(output.String())
 }
 
 func (h *BrowserSSOHandler) renderLogoutState(
@@ -583,25 +607,30 @@ func (h *BrowserSSOHandler) renderLogoutState(
 	actionURL string,
 	actionLabel string,
 ) error {
-	setBrowserSSOPageHeaders(c, "'self'")
+	nonce, err := services.RandomBrowserSSOToken(16)
+	if err != nil {
+		nonce = "sso-theme"
+	}
+	setBrowserSSOPageHeadersWithNonce(c, "'self'", nonce)
 	var output strings.Builder
 	if err := browserSSOLogoutStateTemplate.Execute(&output, struct {
 		Title       string
 		Message     string
 		ActionURL   string
 		ActionLabel string
-	}{title, message, actionURL, actionLabel}); err != nil {
+		Nonce       string
+	}{title, message, actionURL, actionLabel, nonce}); err != nil {
 		return err
 	}
 	return c.SendString(output.String())
 }
 
-func setBrowserSSOPageHeaders(c *fiber.Ctx, formAction string) {
+func setBrowserSSOPageHeadersWithNonce(c *fiber.Ctx, formAction string, nonce string) {
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	c.Set("Referrer-Policy", "no-referrer")
 	c.Set("Content-Security-Policy", fmt.Sprintf(
-		"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action %s; base-uri 'none'; frame-ancestors 'none'",
-		formAction,
+		"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'nonce-%s'; form-action %s; base-uri 'none'; frame-ancestors 'none'",
+		nonce, formAction,
 	))
 	c.Type("html", "utf-8")
 }
@@ -653,18 +682,18 @@ func browserSSOError(c *fiber.Ctx, status int, code, message string) error {
 
 var browserSSOLoginTemplate = template.Must(template.New("browser-sso-login").Parse(`<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Masuk SSO Balai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style></head>
-<body>` + accountPortalBrandHeader + `</div></header><div class="auth-wrap"><main class="auth-card"><div class="auth-head"><img class="brand-logo" src="` + accountPortalLogoDataURI + `" alt="" aria-hidden="true"><h1>Masuk dengan SSO Balai</h1><p class="lead">Gunakan akun Balai Anda untuk melanjutkan.</p></div>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<form method="post" action="/login"><input type="hidden" name="request" value="{{.Request}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" placeholder="nama@bp3kpsumatera2.com" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required><button class="button" type="submit" style="width:100%;margin-top:1.35rem">Masuk</button></form></main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`))
+<title>Masuk SSO Balai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style><script nonce="{{.Nonce}}">` + themeInitJS + `</script></head>
+<body>` + accountPortalBrandHeader + `<div class="user-nav">` + themeToggleButton + `</div></div></header><div class="auth-wrap"><main class="auth-card"><div class="auth-head"><img class="brand-logo" src="` + accountPortalLogoDataURI + `" alt="" aria-hidden="true"><h1>Masuk dengan SSO Balai</h1><p class="lead">Gunakan akun Balai Anda untuk melanjutkan.</p></div>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<form method="post" action="/login"><input type="hidden" name="request" value="{{.Request}}"><input type="hidden" name="csrf" value="{{.CSRF}}"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" placeholder="nama@bp3kpsumatera2.com" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required><button class="button" type="submit" style="width:100%;margin-top:1.35rem">Masuk</button></form></main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`))
 
 var browserSSOLogoutTemplate = template.Must(template.New("browser-sso-logout").Parse(`<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Konfirmasi Keluar Akun Balai Pegawai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style></head>
-<body>` + accountPortalBrandHeader + `</div></header><div class="auth-wrap"><main class="auth-card" style="text-align:center"><div class="icon-badge danger" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div><h1>Keluar dari Akun Balai?</h1><p class="lead" style="margin-top:.6rem">Anda akan keluar dari semua aplikasi yang menggunakan sesi Akun Balai Pegawai!</p><div class="notice-box"><strong>Perhatian</strong>Sesi masuk pada seluruh aplikasi internal Balai akan diakhiri.</div><div class="actions" style="margin-top:1.5rem"><form method="post" action="/logout" style="width:100%;margin:0"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="client_id" value="{{.ClientID}}"><input type="hidden" name="post_logout_redirect_uri" value="{{.RedirectURI}}"><input type="hidden" name="portal" value="{{.Portal}}"><button type="submit">Keluar</button></form><a class="button secondary" href="{{.CancelURL}}">Batal</a></div></main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`))
+<title>Konfirmasi Keluar Akun Balai Pegawai</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style><script nonce="{{.Nonce}}">` + themeInitJS + `</script></head>
+<body>` + accountPortalBrandHeader + `<div class="user-nav">` + themeToggleButton + `</div></div></header><div class="auth-wrap"><main class="auth-card" style="text-align:center"><div class="icon-badge danger" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div><h1>Keluar dari Akun Balai?</h1><p class="lead" style="margin-top:.6rem">Anda akan keluar dari semua aplikasi yang menggunakan sesi Akun Balai Pegawai!</p><div class="notice-box"><strong>Perhatian</strong>Sesi masuk pada seluruh aplikasi internal Balai akan diakhiri.</div><div class="actions" style="margin-top:1.5rem"><form method="post" action="/logout" style="width:100%;margin:0"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="client_id" value="{{.ClientID}}"><input type="hidden" name="post_logout_redirect_uri" value="{{.RedirectURI}}"><input type="hidden" name="portal" value="{{.Portal}}"><button type="submit">Keluar</button></form><a class="button secondary" href="{{.CancelURL}}">Batal</a></div></main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`))
 
 var browserSSOLogoutStateTemplate = template.Must(template.New("browser-sso-logout-state").Parse(`<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}}</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style></head>
-<body>` + accountPortalBrandHeader + `</div></header><div class="auth-wrap"><main class="auth-card" style="text-align:center"><div class="icon-badge info" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div><h1>{{.Title}}</h1><p class="lead" style="margin-top:.6rem">{{.Message}}</p>{{if .ActionURL}}<div class="actions" style="margin-top:1.5rem"><a class="button" href="{{.ActionURL}}">{{.ActionLabel}}</a></div>{{end}}</main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`))
+<title>{{.Title}}</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style><script nonce="{{.Nonce}}">` + themeInitJS + `</script></head>
+<body>` + accountPortalBrandHeader + `<div class="user-nav">` + themeToggleButton + `</div></div></header><div class="auth-wrap"><main class="auth-card" style="text-align:center"><div class="icon-badge info" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div><h1>{{.Title}}</h1><p class="lead" style="margin-top:.6rem">{{.Message}}</p>{{if .ActionURL}}<div class="actions" style="margin-top:1.5rem"><a class="button" href="{{.ActionURL}}">{{.ActionLabel}}</a></div>{{end}}</main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`))
 
-var browserSSOLogoutCompletePage = `<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anda telah keluar</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style></head><body>` + accountPortalBrandHeader + `</div></header><div class="auth-wrap"><main class="auth-card" style="text-align:center"><div class="icon-badge success" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><h1>Anda telah keluar</h1><p class="lead" style="margin-top:.6rem">Sesi akun pada browser ini telah berakhir.</p><div class="actions" style="margin-top:1.5rem"><a class="button" href="/account/login">Masuk Kembali</a></div></main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`
+var browserSSOLogoutCompleteTemplate = template.Must(template.New("browser-sso-logout-complete").Parse(`<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anda telah keluar</title>` + accountPortalFavicon + `<style>` + accountPortalStyles + `</style><script nonce="{{.Nonce}}">` + themeInitJS + `</script></head><body>` + accountPortalBrandHeader + `<div class="user-nav">` + themeToggleButton + `</div></div></header><div class="auth-wrap"><main class="auth-card" style="text-align:center"><div class="icon-badge success" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><h1>Anda telah keluar</h1><p class="lead" style="margin-top:.6rem">Sesi akun pada browser ini telah berakhir.</p><div class="actions" style="margin-top:1.5rem"><a class="button" href="/account/login">Masuk Kembali</a></div></main></div><footer class="portal-foot" style="margin-top:1rem;margin-bottom:2rem">Kementerian Perumahan dan Kawasan Permukiman · BP3KP Sumatera II</footer></body></html>`))
