@@ -57,17 +57,17 @@ func NewAccountPortalService(
 		models.ApplicationCodeSilapet: {
 			Name:        "SILAPET",
 			Description: "Portal layanan peminjaman fasilitas sarana, prasarana, serta kendaraan operasional resmi BP3KP Sumatera II",
-			LaunchURL:   silapetLaunchURL,
+			LaunchURL:   applicationLaunchURL(models.ApplicationCodeSilapet, silapetLaunchURL),
 		},
 		models.ApplicationCodeKlinikPKP: {
 			Name:        "Klinik PKP",
 			Description: "Portal layanan informasi, konsultasi, dan pendampingan teknis perumahan serta permukiman BP3KP Sumatera II",
-			LaunchURL:   klinikLaunchURL,
+			LaunchURL:   applicationLaunchURL(models.ApplicationCodeKlinikPKP, klinikLaunchURL),
 		},
 		models.ApplicationCodeArsiparis: {
 			Name:        "Arsiparis",
 			Description: "Portal layanan pengelolaan arsip kegiatan, laporan, dan bukti dukung resmi BP3KP Sumatera II",
-			LaunchURL:   resolvedArsiparisLaunchURL,
+			LaunchURL:   applicationLaunchURL(models.ApplicationCodeArsiparis, resolvedArsiparisLaunchURL),
 		},
 	}
 	return &AccountPortalService{
@@ -76,7 +76,6 @@ func NewAccountPortalService(
 		metadata:     metadata,
 	}, nil
 }
-
 
 func (s *AccountPortalService) getMetadata(code string) (accountPortalApplicationMetadata, bool) {
 	s.mu.RLock()
@@ -105,10 +104,14 @@ func (s *AccountPortalService) RegisterApplication(code, name, description, laun
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Admin metadata edits must not replace this process's local/production launch origin.
+	if existing, ok := s.metadata[code]; ok && ManagedApplication(code) && existing.LaunchURL != "" {
+		launchURL = existing.LaunchURL
+	}
 	s.metadata[code] = accountPortalApplicationMetadata{
 		Name:        strings.TrimSpace(name),
 		Description: strings.TrimSpace(description),
-		LaunchURL:   launchURL,
+		LaunchURL:   applicationLaunchURL(code, launchURL),
 	}
 	return nil
 }

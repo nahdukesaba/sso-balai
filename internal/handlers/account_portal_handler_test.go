@@ -21,6 +21,19 @@ type handlerPortalApplications struct {
 	requestedUserID string
 }
 
+func TestDirectSessionLaunchStartsAppBeforeCentralLogin(t *testing.T) {
+	handler, _, _ := newAccountPortalHandler(t, nil, nil, nil)
+	app := fiber.New()
+	app.Get("/portal/launch", handler.PortalLaunch)
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/portal/launch?app=silapet", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusSeeOther || response.Header.Get("Location") != "http://silapet.test:8081/api/auth/sso/start" {
+		t.Fatalf("lost application target: %d %s", response.StatusCode, response.Header.Get("Location"))
+	}
+}
+
 func (s *handlerPortalApplications) ListForPortalUser(
 	_ context.Context,
 	appUserID string,
